@@ -29,7 +29,7 @@ input.pw{width:100%;box-sizing:border-box;margin:8px 0;font-size:20px;padding:10
 const P=new URLSearchParams(location.search);
 const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
 const hhmm=t=>new Date(t+3*3600e3).toISOString().slice(11,16);
-let DB=null,AUTH=null,IT=null,FL=[];const FACT=['مقليات','صوصات','ورق عنب وملفوف'];
+let DB=null,AUTH=null,IT=null,FL=[];const FACT=['مقليات','صوصات'];
 const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
 if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth();}
 const KEY=n=>encodeURIComponent(n).replace(/\./g,'%2E');
