@@ -79,7 +79,7 @@ const hourNow=()=>new Date(Date.now()+3*3600e3).getUTCHours();
 let OSEL=localStorage.getItem('osec')||'mq';
 function secList(k){const l=IT.sale.map(n=>({n,g:IT.groups[n]})).filter(o=>(SECMAP[o.g]||'sp')==k&&!(k=='as'&&o.n=='هريس'&&false));
  return k=='sp'?l.concat(IT.supplies.map(x=>({n:x.name,g:'مستلزمات'}))):l}
-const UNIT={'مبرومة':'tray','جبنية':'tray','ورق عنب':'tray2','ملفوف':'tray2','مكس ورق عنب وملفوف':'tray2','باخمري':'kg','مقلية':'kg','مقصقص':'kg'};
+const UNIT={'مبرومة':'tray','جبنية':'tray','ورق عنب':'tray2','ملفوف':'tray2','باخمري':'kg','مقلية':'kg','مقصقص':'kg'};
 const unitOf=o=>UNIT[o.n]||(o.g=='مقليات'?'box':'');
 const ULBL={tray:['صحن','সাহান'],box:['صندوق','বক্স'],kg:['كيلو','কেজি'],'':['','']};
 const OID=()=>today()+'_'+SHOP;
