@@ -80,5 +80,8 @@ async function needs(){tab(3);const v=$('#v');v.innerHTML='...';const out=[];
  out.sort((p,q)=>(p.sent-q.sent)||(q.x.t-p.x.t));
  v.innerHTML=out.length?out.map(o=>`<div class="row ${o.sent?'ok':o.x.out?'':'red'}"><div class="n"><b>${o.a}</b> • ${o.x.n}<div class="c">${o.x.by} ${hhmm(o.x.t)}</div></div>${o.sent?'<span>✔ '+T('أُرسل','পাঠানো হয়েছে')+'</span>':o.x.out?'<span>'+T('لا يوجد','নেই')+'</span>':`<button style="padding:8px 12px;font-size:16px" onclick="send('${o.s}')">${T('إرسال','পাঠান')}</button><button class="alt" style="padding:8px 12px;font-size:16px" onclick="noStock('${o.s}','${o.k}')">${T('لا يوجد','নেই')}</button>`}</div>`).join(''):'<div class="msg">'+T('لا توجد طلبات اليوم','আজ কোনো চাওয়া নেই')+'</div>'}
 async function noStock(s,k){await tx('need',today()+'_'+s,it=>{if(it[k])it[k].out=true;return it});needs()}
+
+function pwa(nm){document.title=nm;const man={name:nm,short_name:nm,start_url:location.pathname,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
+pwa('مصنع الخمير');
 boot();
 </script></body></html>
