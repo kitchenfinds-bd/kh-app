@@ -47,11 +47,21 @@ async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.a
 async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','আপনার নাম কী?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','নাম')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','চালিয়ে যান')+'</button>';return}
  app.innerHTML='<div class="tabs"><button id="t1" onclick="recv()">'+T('الاستلام','পেয়েছি')+'</button><button id="t3" class="alt" onclick="order()">'+T('الطلب','অর্ডার')+'</button><button id="t2" class="alt" onclick="count()">'+T('الجرد','গোনা')+'</button></div><div id="v"></div>';recv()}
 function tab(n){[1,2,3].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
-async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id);const v=$('#v');
- if(!d||!d.items||!Object.keys(d.items).length){v.innerHTML='<div class="msg">'+T('لا يوجد شحن اليوم','আজ কিছু পাঠানো হয়নি')+'</div>';return}
- const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
- v.innerHTML=Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
- `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','পেয়েছি')}</button>`}
+const KEY=n=>encodeURIComponent(n).replace(/\./g,'%2E');
+const hhmm=t=>new Date(t+3*3600e3).toISOString().slice(11,16);
+async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id),f=await get('fdispatch',id);const v=$('#v');let h='';
+ const fi=Object.values((f&&f.items)||{});
+ if(fi.length){const rc=f.rcv||{};h+='<h3>'+T('من المصنع','কারখানা থেকে')+'</h3>'+fi.map(e=>{const k=KEY(e.n);return `<div class="row ${rc[k]?'red':''}"><div class="n">${e.n}<div class="c">${e.adds.map(a=>a.q+' '+hhmm(a.t)).join(' + ')}</div></div><b>${e.q}</b><button class="alt" onclick="markF('${k}')">${rc[k]?'لم يصل ✔':'لم يصل'}</button></div>`}).join('')}
+ if(d&&d.items&&Object.keys(d.items).length){const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
+  h+='<h3>'+T('مستلزمات','সরঞ্জাম')+'</h3>'+Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
+  `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','পেয়েছি')}</button>`}
+ if(!h)h='<div class="msg">'+T('لا يوجد شحن اليوم','আজ কিছু পাঠানো হয়নি')+'</div>';
+ const nd=await get('need',id),ni=Object.values((nd&&nd.items)||{});
+ h+='<h3 style="margin-top:18px">'+T('نفد الصنف؟ نحتاج مرة أخرى','মাল শেষ? আবার লাগবে')+'</h3><select id="nsel" class="pw">'+IT.sale.map(n=>`<option>${n}</option>`).join('')+'</select><button style="width:100%;background:var(--orange)" onclick="needAgain()">'+T('نحتاج مرة أخرى','আবার লাগবে')+'</button>'+
+  ni.map(x=>`<div class="row ${x.out?'':'red'}"><div class="n">${x.n}<div class="c">${x.by} ${hhmm(x.t)}</div></div><span>${x.out?T('لا يوجد','নেই'):T('تم الطلب','চাওয়া হয়েছে')}</span></div>`).join('');
+ v.innerHTML=h}
+async function needAgain(){const n=$('#nsel').value;await put('need',today()+'_'+SHOP,{shop:SHOP,items:{[KEY(n)]:{n,by:WHO(),t:Date.now()}}});recv()}
+async function markF(k){const id=today()+'_'+SHOP,f=await get('fdispatch',id),rc=Object.assign({},f&&f.rcv);rc[k]=!rc[k];await put('fdispatch',id,{rcv:rc});recv()}
 async function mark(c){const id=today()+'_'+SHOP,d=await get('dispatch',id);let nr=d.notReceived||[];nr=nr.includes(c)?nr.filter(x=>x!=c):nr.concat(c);await put('dispatch',id,{notReceived:nr});recv()}
 async function gotit(){await put('dispatch',today()+'_'+SHOP,{received:true,receivedAt:Date.now(),receivedBy:WHO()});recv()}
 async function count(){tab(2);const id=today()+'_'+SHOP,d=(await get('counts',id))||{counts:{},waste:{}};const v=$('#v');
@@ -66,20 +76,20 @@ const hourNow=()=>new Date(Date.now()+3*3600e3).getUTCHours();
 let OSEL=localStorage.getItem('osec')||'mq';
 function secList(k){const l=IT.sale.map(n=>({n,g:IT.groups[n]})).filter(o=>(SECMAP[o.g]||'sp')==k&&!(k=='as'&&o.n=='هريس'&&false));
  return k=='sp'?l.concat(IT.supplies.map(x=>({n:x.name,g:'مستلزمات'}))):l}
-const LID=n=>today()+'_'+SHOP+'__'+encodeURIComponent(n);
-async function lines(){const out={};if(demo){Object.keys(localStorage).filter(k=>k.startsWith('orderLines/'+today()+'_'+SHOP+'__')).forEach(k=>{const v=JSON.parse(localStorage[k]);out[v.n]=v});return out}
- const q=await DB.collection('orderLines').where('ds','==',today()+'_'+SHOP).get();q.forEach(d=>{const v=d.data();out[v.n]=v});return out}
+const OID=()=>today()+'_'+SHOP;
+async function lines(){const d=await get('orders',OID());const out={};Object.values((d&&d.items)||{}).forEach(v=>out[v.n]=v);return out}
+async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/'+OID())||'null')||{shop:SHOP,items:{}};d.items=fn(d.items||{});localStorage.setItem('orders/'+OID(),JSON.stringify(d));return}
+ const ref=DB.collection('orders').doc(OID());await DB.runTransaction(async t=>{const sn=await t.get(ref);const d=sn.exists?sn.data():{shop:SHOP,items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
 async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v'),L=await lines();
  const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&hourNow()>=CUT[OSEL];
  const bar='<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>';
  const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine;
   return `<div class="row ${other?'ok':''}"><div class="n">${o.n}${other?'<div class="c">'+T('طلب من: ','অর্ডার করেছেন: ')+l.by+'</div>':''}</div><input inputmode="numeric" id="o${i}" value="${l?l.q:''}" placeholder="0" ${(late||other)?'disabled':''}></div>`}).join('');
  v.innerHTML=bar+(late?'<div class="msg">'+T('انتهى وقت الطلب (9 مساءً)','অর্ডারের সময় শেষ (রাত ৯টা)')+'</div>':'')+rows+(late?'':'<button style="width:100%;margin-top:10px" onclick="saveOrder()">'+T('إرسال الطلب','অর্ডার জমা দিন')+'</button>')+'<div id="s"></div>'}
-async function saveOrder(){let bad=[];const L=await lines();
- for(let i=0;i<window._ol.length;i++){const n=window._ol[i].n,el=$('#o'+i);if(el.disabled)continue;const q=el.value===''?0:+el.value,cur=L[n],id=LID(n);
-  const rec={n,q,by:WHO(),dev:DEV,ds:today()+'_'+SHOP,sec:OSEL,t:Date.now()};
-  if(demo){const k='orderLines/'+id,ex=JSON.parse(localStorage.getItem(k)||'null');if(ex&&ex.dev!==DEV){bad.push(n);continue}if(q>0)localStorage.setItem(k,JSON.stringify(rec));else localStorage.removeItem(k)}
-  else{const ref=DB.collection('orderLines').doc(id);try{await DB.runTransaction(async t=>{const sn=await t.get(ref);if(sn.exists&&sn.data().dev!==DEV)throw 'x';if(q>0)t.set(ref,rec);else if(sn.exists)t.delete(ref)})}catch(e){if(e==='x')bad.push(n);else throw e}}}
+async function saveOrder(){const bad=[];
+ const vals=[];for(let i=0;i<window._ol.length;i++){const el=$('#o'+i);if(el.disabled)continue;vals.push([window._ol[i].n,el.value===''?0:+el.value])}
+ await txo(it=>{bad.length=0;for(const [n,q] of vals){const k=KEY(n),cur=it[k];if(cur&&cur.dev!==DEV){bad.push(n);continue}
+   if(q>0)it[k]={n,q,by:WHO(),dev:DEV,sec:OSEL,t:Date.now()};else delete it[k]}return it});
  await order();$('#s').innerHTML=bad.length?'<div class="msg">'+T('سبقك شخص آخر في: ','অন্য কেউ আগে করেছে: ')+bad.join('، ')+'</div>':'<div class="msg ok">'+T('تم إرسال الطلب ✔','অর্ডার জমা হয়েছে')+'</div>'}
 
 function setupPWA(){const nm=IT.shops[SHOP];document.title='بيت الخمير - '+nm;
