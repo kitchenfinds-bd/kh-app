@@ -29,7 +29,7 @@ input.pw{width:100%;box-sizing:border-box;margin:8px 0;font-size:20px;padding:10
 const P=new URLSearchParams(location.search);
 const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
 const hhmm=t=>new Date(t+3*3600e3).toISOString().slice(11,16);
-let DB=null,AUTH=null,IT=null;
+let DB=null,AUTH=null,IT=null,FL=[];const FACT=['مقليات','صوصات','ورق عنب وملفوف'];
 const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
 if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth();}
 const KEY=n=>encodeURIComponent(n).replace(/\./g,'%2E');
@@ -41,7 +41,7 @@ let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:a+' •
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
 const WHO=()=>localStorage.getItem('who')||'';
 function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setItem('who',v);main()}
-async function boot(){IT=await (await fetch('items.json')).json();
+async function boot(){IT=await (await fetch('items.json')).json();FL=IT.sale.filter(n=>FACT.includes(IT.groups[n]));
  $('#hd').innerHTML=T('المصنع','কারখানা')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button></span>';
  if(demo||AUTH.currentUser)return main();
  const K=P.get('k');
@@ -59,15 +59,15 @@ async function act(i){const el=$('#q'+i),q=+el.value;if(!(q>0)){el.focus();retur
  try{await tx(ACT.col,ACT.id,it=>{const e=it[k];const a={q,by:WHO(),t:Date.now()};
    if(e){e.q+=q;e.adds.push(a)}else it[k]={n:nm,q,adds:[a]};return it});}catch(e){alert(T('حدث خطأ، حاول مرة أخرى','ভুল হয়েছে, আবার চেষ্টা করুন'));}
  ACT.reload()}
-async function prod(){tab(1);const id=today(),d=(await get('prod',id))||{items:{}};ACT={col:'prod',id,list:IT.sale,reload:prod};
+async function prod(){tab(1);const id=today(),d=(await get('prod',id))||{items:{}};ACT={col:'prod',id,list:FL,reload:prod};
  let lg='';$('#v').innerHTML='<div class="c">'+T('كل صنف يُسجَّل مرة واحدة في اليوم، وللزيادة اضغط زيادة','প্রতিটি আইটেম দিনে একবার লিখুন, বেশি হলে "আরও" চাপুন')+'</div>'+
-  IT.sale.map((n,i)=>(IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,d.items[KEY(n)],'',d.items[KEY(n)]?'ok':'')).join('')}
+  FL.map((n,i)=>(IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,d.items[KEY(n)],'',d.items[KEY(n)]?'ok':'')).join('')}
 let SH=localStorage.getItem('fsh')||Object.keys(IT_SHOPS())[0];
 function IT_SHOPS(){return {safa:'الصفا',marwa:'المروة',makka:'مكة',nasim:'النسيم',rahili:'الرحيلي',mohamadia:'المحمدية',hamdania:'الحمدانية'}}
-async function send(sh){if(sh){SH=sh;localStorage.setItem('fsh',sh)}tab(2);const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},nd=(await get('need',id))||{items:{}};ACT={col:'fdispatch',id,list:IT.sale,reload:send};
+async function send(sh){if(sh){SH=sh;localStorage.setItem('fsh',sh)}tab(2);const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},nd=(await get('need',id))||{items:{}};ACT={col:'fdispatch',id,list:FL,reload:send};
  const bar='<div class="tabs">'+Object.entries(IT.shops).map(([s,a])=>`<button class="chip ${s==SH?'':'alt'}" onclick="send('${s}')">${a}</button>`).join('')+'</div>';
  let lg='';$('#v').innerHTML=bar+'<div class="c">'+T('لكل فرع وصنف: مرة واحدة، ثم زيادة فقط','প্রতি দোকান ও আইটেম: একবার লিখুন, পরে শুধু "আরও"')+'</div>'+
-  IT.sale.map((n,i)=>{const k=KEY(n),e=d.items[k],need=nd.items[k],rc=(d.rcv||{})[k];
+  FL.map((n,i)=>{const k=KEY(n),e=d.items[k],need=nd.items[k],rc=(d.rcv||{})[k];
    const asked=need&&!need.out&&(!e||e.adds[e.adds.length-1].t<need.t);
    const ex=(asked?`<div style="color:#c0392b;font-weight:600">${T('الفرع يطلب','দোকান চাইছে')} (${need.by} ${hhmm(need.t)})</div>`:'')+(rc?`<div style="color:#c0392b">${T('لم يُستلم','পায়নি')}</div>`:'');
    return (IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,e,ex,asked||rc?'red':(e?'ok':''))}).join('')}

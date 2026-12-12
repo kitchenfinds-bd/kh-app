@@ -57,7 +57,7 @@ async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id
   `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','পেয়েছি')}</button>`}
  if(!h)h='<div class="msg">'+T('لا يوجد شحن اليوم','আজ কিছু পাঠানো হয়নি')+'</div>';
  const nd=await get('need',id),ni=Object.values((nd&&nd.items)||{});
- h+='<h3 style="margin-top:18px">'+T('نفد الصنف؟ نحتاج مرة أخرى','মাল শেষ? আবার লাগবে')+'</h3><select id="nsel" class="pw">'+IT.sale.map(n=>`<option>${n}</option>`).join('')+'</select><button style="width:100%;background:var(--orange)" onclick="needAgain()">'+T('نحتاج مرة أخرى','আবার লাগবে')+'</button>'+
+ h+='<h3 style="margin-top:18px">'+T('نفد الصنف؟ نحتاج مرة أخرى','মাল শেষ? আবার লাগবে')+'</h3><select id="nsel" class="pw">'+IT.sale.filter(n=>['مقليات','صوصات','ورق عنب وملفوف'].includes(IT.groups[n])).map(n=>`<option>${n}</option>`).join('')+'</select><button style="width:100%;background:var(--orange)" onclick="needAgain()">'+T('نحتاج مرة أخرى','আবার লাগবে')+'</button>'+
   ni.map(x=>`<div class="row ${x.out?'':'red'}"><div class="n">${x.n}<div class="c">${x.by} ${hhmm(x.t)}</div></div><span>${x.out?T('لا يوجد','নেই'):T('تم الطلب','চাওয়া হয়েছে')}</span></div>`).join('');
  v.innerHTML=h}
 async function needAgain(){const n=$('#nsel').value;await put('need',today()+'_'+SHOP,{shop:SHOP,items:{[KEY(n)]:{n,by:WHO(),t:Date.now()}}});recv()}
