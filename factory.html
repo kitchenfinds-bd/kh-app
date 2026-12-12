@@ -37,48 +37,48 @@ async function get(col,id){if(demo)return JSON.parse(localStorage.getItem(col+'/
 // read-modify-write in one transaction; fn gets the current items map and returns the new one (throws 'exists' etc.)
 async function tx(col,id,fn){if(demo){const d=JSON.parse(localStorage.getItem(col+'/'+id)||'null')||{items:{}};d.items=fn(d.items||{});localStorage.setItem(col+'/'+id,JSON.stringify(d));return}
  const ref=DB.collection(col).doc(id);await DB.runTransaction(async t=>{const s=await t.get(ref);const d=s.exists?s.data():{items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
-let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
+let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
 const WHO=()=>localStorage.getItem('who')||'';
 function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setItem('who',v);main()}
 const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
 async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();FL=IT.sale.filter(n=>FACT.includes(IT.groups[n]));
- $('#hd').innerHTML=T('المصنع','কারখানা')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button></span>';
+ $('#hd').innerHTML=T('المصنع','Factory')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'en\':LANG==\'en\'?\'mix\':\'ar\')">'+(LANG=='ar'?'English':LANG=='en'?'عربي + English':'عربي')+'</button></span>';
  if(demo)return main();
  const K=P.get('k'),u=await authReady(),EXP='factory@kh-inv.app';
- if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','লিঙ্ক বাতিল, নতুন লিঙ্ক চান')+'</div>';return}}
+ if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','Link expired, ask for a new link')+'</div>';return}}
  if(u&&u.email===EXP)return main();
  if(u)await AUTH.signOut();
- app.innerHTML='<div class="msg">'+T('الرابط غير صالح','লিঙ্কটি ঠিক নয়')+'</div>'}
-async function main(){if(!WHO()){app.innerHTML='<h3>'+T('ما اسمك؟','আপনার নাম কী?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','নাম')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','চালিয়ে যান')+'</button>';return}
- app.innerHTML='<div class="tabs"><button id="t1" onclick="prod()">'+T('الإنتاج','উৎপাদন')+'</button><button id="t2" class="alt" onclick="send()">'+T('الإرسال','পাঠানো')+'</button><button id="t3" class="alt" onclick="needs()">'+T('طلبات الفروع','দোকানের চাওয়া')+'</button></div><div id="v"></div>';prod()}
+ app.innerHTML='<div class="msg">'+T('الرابط غير صالح','Invalid link')+'</div>'}
+async function main(){if(!WHO()){app.innerHTML='<h3>'+T('ما اسمك؟','What is your name?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','Name')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','Continue')+'</button>';return}
+ app.innerHTML='<div class="tabs"><button id="t1" onclick="prod()">'+T('الإنتاج','Production')+'</button><button id="t2" class="alt" onclick="send()">'+T('الإرسال','Dispatch')+'</button><button id="t3" class="alt" onclick="needs()">'+T('طلبات الفروع','Shop requests')+'</button></div><div id="v"></div>';prod()}
 function tab(n){[1,2,3].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
 // one row: no entry yet -> first entry box; entry exists -> total + "add more" box (never lowers)
 function rowHtml(i,name,e,extra,cls){const first=!e;
- const info=first?'':`<div class="c">${T('المجموع','মোট')} <b style="font-size:20px;color:#2b2420">${e.q}</b> • ${e.adds.map(a=>a.q+' ('+a.by+' '+hhmm(a.t)+')').join(' + ')}</div>`;
- return `<div class="row ${cls||''}"><div class="n">${name}${extra||''}${info}</div><input inputmode="numeric" id="q${i}" placeholder="${first?'0':'+'}"><button style="padding:8px 12px;font-size:16px" onclick="act(${i})">${first?T('حفظ','জমা'):T('+ زيادة','+ আরও')}</button></div>`}
+ const info=first?'':`<div class="c">${T('المجموع','Total')} <b style="font-size:20px;color:#2b2420">${e.q}</b> • ${e.adds.map(a=>a.q+' ('+a.by+' '+hhmm(a.t)+')').join(' + ')}</div>`;
+ return `<div class="row ${cls||''}"><div class="n">${name}${extra||''}${info}</div><input inputmode="numeric" id="q${i}" placeholder="${first?'0':'+'}"><button style="padding:8px 12px;font-size:16px" onclick="act(${i})">${first?T('حفظ','Save'):T('+ زيادة','+ More')}</button></div>`}
 let ACT=null; // {col,id,list}
 async function act(i){const el=$('#q'+i),q=+el.value;if(!(q>0)){el.focus();return}const nm=ACT.list[i],k=KEY(nm);
  try{await tx(ACT.col,ACT.id,it=>{const e=it[k];const a={q,by:WHO(),t:Date.now()};
-   if(e){e.q+=q;e.adds.push(a)}else it[k]={n:nm,q,adds:[a]};return it});}catch(e){alert(T('حدث خطأ، حاول مرة أخرى','ভুল হয়েছে, আবার চেষ্টা করুন'));}
+   if(e){e.q+=q;e.adds.push(a)}else it[k]={n:nm,q,adds:[a]};return it});}catch(e){alert(T('حدث خطأ، حاول مرة أخرى','An error occurred, try again'));}
  ACT.reload()}
 async function prod(){tab(1);const id=today(),d=(await get('prod',id))||{items:{}};ACT={col:'prod',id,list:FL,reload:prod};
- let lg='';$('#v').innerHTML='<div class="c">'+T('كل صنف يُسجَّل مرة واحدة في اليوم، وللزيادة اضغط زيادة','প্রতিটি আইটেম দিনে একবার লিখুন, বেশি হলে "আরও" চাপুন')+'</div>'+
+ let lg='';$('#v').innerHTML='<div class="c">'+T('كل صنف يُسجَّل مرة واحدة في اليوم، وللزيادة اضغط زيادة','Enter each item once a day; for more, press "More"')+'</div>'+
   FL.map((n,i)=>(IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,d.items[KEY(n)],'',d.items[KEY(n)]?'ok':'')).join('')}
 let SH=localStorage.getItem('fsh')||Object.keys(IT_SHOPS())[0];
 function IT_SHOPS(){return {safa:'الصفا',marwa:'المروة',makka:'مكة',nasim:'النسيم',rahili:'الرحيلي',mohamadia:'المحمدية',hamdania:'الحمدانية'}}
 async function send(sh){if(sh){SH=sh;localStorage.setItem('fsh',sh)}tab(2);const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},nd=(await get('need',id))||{items:{}};ACT={col:'fdispatch',id,list:FL,reload:send};
  const bar='<div class="tabs">'+Object.entries(IT.shops).map(([s,a])=>`<button class="chip ${s==SH?'':'alt'}" onclick="send('${s}')">${a}</button>`).join('')+'</div>';
- let lg='';$('#v').innerHTML=bar+'<div class="c">'+T('لكل فرع وصنف: مرة واحدة، ثم زيادة فقط','প্রতি দোকান ও আইটেম: একবার লিখুন, পরে শুধু "আরও"')+'</div>'+
+ let lg='';$('#v').innerHTML=bar+'<div class="c">'+T('لكل فرع وصنف: مرة واحدة، ثم زيادة فقط','Per shop and item: enter once, then only "More"')+'</div>'+
   FL.map((n,i)=>{const k=KEY(n),e=d.items[k],need=nd.items[k],rc=(d.rcv||{})[k];
    const asked=need&&!need.out&&(!e||e.adds[e.adds.length-1].t<need.t);
-   const ex=(asked?`<div style="color:#c0392b;font-weight:600">${T('الفرع يطلب','দোকান চাইছে')} (${need.by} ${hhmm(need.t)})</div>`:'')+(rc?`<div style="color:#c0392b">${T('لم يُستلم','পায়নি')}</div>`:'');
+   const ex=(asked?`<div style="color:#c0392b;font-weight:600">${T('الفرع يطلب','Shop is asking')} (${need.by} ${hhmm(need.t)})</div>`:'')+(rc?`<div style="color:#c0392b">${T('لم يُستلم','Not received')}</div>`:'');
    return (IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,e,ex,asked||rc?'red':(e?'ok':''))}).join('')}
 async function needs(){tab(3);const v=$('#v');v.innerHTML='...';const out=[];
  for(const [s,a] of Object.entries(IT.shops)){const id=today()+'_'+s,nd=await get('need',id),fd=await get('fdispatch',id);
   Object.entries((nd&&nd.items)||{}).forEach(([k,x])=>{const e=fd&&fd.items&&fd.items[k];const sent=e&&e.adds[e.adds.length-1].t>=x.t;out.push({s,a,k,x,sent})})}
  out.sort((p,q)=>(p.sent-q.sent)||(q.x.t-p.x.t));
- v.innerHTML=out.length?out.map(o=>`<div class="row ${o.sent?'ok':o.x.out?'':'red'}"><div class="n"><b>${o.a}</b> • ${o.x.n}<div class="c">${o.x.by} ${hhmm(o.x.t)}</div></div>${o.sent?'<span>✔ '+T('أُرسل','পাঠানো হয়েছে')+'</span>':o.x.out?'<span>'+T('لا يوجد','নেই')+'</span>':`<button style="padding:8px 12px;font-size:16px" onclick="send('${o.s}')">${T('إرسال','পাঠান')}</button><button class="alt" style="padding:8px 12px;font-size:16px" onclick="noStock('${o.s}','${o.k}')">${T('لا يوجد','নেই')}</button>`}</div>`).join(''):'<div class="msg">'+T('لا توجد طلبات اليوم','আজ কোনো চাওয়া নেই')+'</div>'}
+ v.innerHTML=out.length?out.map(o=>`<div class="row ${o.sent?'ok':o.x.out?'':'red'}"><div class="n"><b>${o.a}</b> • ${o.x.n}<div class="c">${o.x.by} ${hhmm(o.x.t)}</div></div>${o.sent?'<span>✔ '+T('أُرسل','Sent')+'</span>':o.x.out?'<span>'+T('لا يوجد','None')+'</span>':`<button style="padding:8px 12px;font-size:16px" onclick="send('${o.s}')">${T('إرسال','Send')}</button><button class="alt" style="padding:8px 12px;font-size:16px" onclick="noStock('${o.s}','${o.k}')">${T('لا يوجد','None')}</button>`}</div>`).join(''):'<div class="msg">'+T('لا توجد طلبات اليوم','No requests today')+'</div>'}
 async function noStock(s,k){await tx('need',today()+'_'+s,it=>{if(it[k])it[k].out=true;return it});needs()}
 
 function pwa(nm){document.title=nm;const man={name:nm,short_name:nm,start_url:location.pathname,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
