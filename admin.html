@@ -40,7 +40,7 @@ if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore()
 const $=s=>document.querySelector(s),app=$('#app');
 const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
 async function get(col,id){if(demo)return JSON.parse(localStorage.getItem(col+'/'+id)||'null');try{const d=await DB.collection(col).doc(id).get();return d.exists?d.data():null}catch(e){return null}}
-const ULBL={box:'صندوق',kg:'كيلو',tray:'صحن'};
+const ULBL={box:'صندوق',kg:'كيلو',tray:'صحن',pcs:'حبة'};
 const qtxt=o=>o.u=='tray2'?[o.q?o.q+' صغير':'',o.q2?o.q2+' كبير':''].filter(Boolean).join(' + '):(o.q+' '+(ULBL[o.u]||''));
 async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();
  if(demo)return load();
@@ -57,8 +57,8 @@ function bar(){return `<div class="noprint"><input type="date" class="pw" id="dt
 <div class="tabs noprint"><button class="alt" onclick="window.print()">PDF / Print</button><button class="alt" onclick="share()">Share</button><button class="alt" onclick="csv()">Excel</button></div>`}
 function sname(s){return IT.shops[s]}
 function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر الطلب • '+D+'</h3><div class="noprint"><button class="'+(MODE=='item'?'':'alt')+'" onclick="MODE=\'item\';show()">By item</button> <button class="'+(MODE=='shop'?'':'alt')+'" onclick="MODE=\'shop\';show()">By shop</button></div>';
- if(MODE=='shop'){sh.forEach(s=>{const l=Object.values(DATA[s].o);h+='<div class="sh">'+sname(s)+'</div>'+(l.length?'<table>'+l.map(o=>`<tr><td class="l">${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>':'<div class="c">لا طلب</div>')});return h}
- const m={};sh.forEach(s=>Object.values(DATA[s].o).forEach(o=>{(m[o.n]=m[o.n]||[]).push([s,o])}));
+ if(MODE=='shop'){sh.forEach(s=>{const l=Object.values(DATA[s].o);h+='<div class="sh">'+sname(s)+'</div>'+(l.length?'<table>'+l.map(o=>`<tr><td class="l">${o.cust?'👤 ':''}${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.note||''} ${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>':'<div class="c">لا طلب</div>')});return h}
+ const m={};sh.forEach(s=>Object.values(DATA[s].o).forEach(o=>{const n=(o.cust?'👤 ':'')+o.n;(m[n]=m[n]||[]).push([s,o])}));
  const names=IT.sale.filter(n=>m[n]).concat(Object.keys(m).filter(n=>!IT.sale.includes(n)));
  if(!names.length)return h+'<div class="msg">No orders</div>';
  return h+'<table>'+names.map(n=>`<tr><td class="l"><b>${n}</b></td><td class="l">${m[n].map(([s,o])=>sname(s)+' <b>'+qtxt(o)+'</b>').join('<br>')}</td></tr>`).join('')+'</table>'}
