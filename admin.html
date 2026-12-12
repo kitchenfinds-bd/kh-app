@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيت الخمير - الإدارة</title><meta name="theme-color" content="#97533a"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--cream:#f8ede2;--sand:#dcc1a3;--tan:#b39d7e;--brown:#97533a;--dark:#2b2420;--orange:#e8602c;--yellow:#f2b02e}
+body{font-family:system-ui,Arial;margin:0;background:var(--cream);color:var(--dark);font-size:18px}
+header{background:var(--cream);padding:12px 16px 6px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--sand)}
+header img{width:54px;height:54px;border-radius:50%}
+header .t{flex:1;font-size:20px;color:var(--brown);font-weight:600}
+.band{height:12px;background:linear-gradient(135deg,var(--orange) 25%,transparent 25%) -8px 0,linear-gradient(225deg,var(--yellow) 25%,transparent 25%) -8px 0,linear-gradient(315deg,var(--brown) 25%,transparent 25%),linear-gradient(45deg,var(--yellow) 25%,var(--cream) 25%);background-size:16px 12px}
+main{padding:12px;max-width:560px;margin:auto}
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.tabs button{flex:1}
+button{font-size:18px;padding:12px;border:0;border-radius:12px;background:var(--brown);color:#fff}
+button.alt{background:var(--sand);color:var(--dark)}
+.row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:6px 0;flex-wrap:wrap}
+.row .n{flex:1;min-width:120px}.row input{width:84px;font-size:20px;text-align:center;padding:8px;border:1px solid var(--tan);border-radius:8px;background:var(--cream)}
+.red{background:#fde2dc;border-color:var(--orange)}.ok{background:#e8f0dc}.c{color:#8a7a68;font-size:13px}
+h3{color:var(--brown);border-bottom:2px solid var(--yellow);display:inline-block;padding-bottom:2px}
+input.pw{width:100%;box-sizing:border-box;margin:8px 0;font-size:20px;padding:10px;border:1px solid var(--tan);border-radius:8px}
+.msg{padding:10px;border-radius:10px;background:#fff3d1;margin:8px 0}
+.chip{padding:8px 12px;font-size:16px}
+
+.tot{font-size:22px;font-weight:700;color:var(--brown)}
+table{width:100%;border-collapse:collapse;background:#fff;margin:6px 0}td,th{border:1px solid var(--sand);padding:8px;text-align:center;font-size:19px}th{background:var(--sand)}td.l{text-align:right}
+.sh{background:var(--yellow);color:var(--dark);font-weight:700;font-size:20px;padding:8px;border-radius:8px;margin:12px 0 4px}
+@media print{header,.band,.tabs,.noprint,button{display:none!important}body{background:#fff;font-size:22px}td,th{font-size:22px}}
+</style></head><body>
+<header><img src="logo.png" alt=""><div class="t" id="hd">بيت الخمير • الإدارة</div></header><div class="band"></div><main id="app" style="max-width:760px"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const P=new URLSearchParams(location.search);
+const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+const hhmm=t=>t?new Date(t+3*3600e3).toISOString().slice(11,16):'';
+let DB=null,AUTH=null,IT=null,D=today(),TAB='o',MODE='item',DATA={};
+const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth();}
+const $=s=>document.querySelector(s),app=$('#app');
+const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
+async function get(col,id){if(demo)return JSON.parse(localStorage.getItem(col+'/'+id)||'null');try{const d=await DB.collection(col).doc(id).get();return d.exists?d.data():null}catch(e){return null}}
+const ULBL={box:'صندوق',kg:'كيلو',tray:'صحن'};
+const qtxt=o=>o.u=='tray2'?[o.q?o.q+' صغير':'',o.q2?o.q2+' كبير':''].filter(Boolean).join(' + '):(o.q+' '+(ULBL[o.u]||''));
+async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();
+ if(demo)return load();
+ const K=P.get('k'),u=await authReady(),EXP='imam@kh-inv.app';
+ if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','admin.html');return load()}catch(e){app.innerHTML='<div class="msg">লিঙ্ক ঠিক নয়</div>';return}}
+ if(u&&u.email===EXP)return load();
+ if(u)await AUTH.signOut();
+ app.innerHTML='<div class="msg">লিঙ্কটি ঠিক নয়</div>'}
+async function load(){app.innerHTML='<p>লোড হচ্ছে…</p>';const sh=Object.keys(IT.shops);DATA={};
+ await Promise.all(sh.map(async s=>{const id=D+'_'+s;const [o,c,fd,nd,ds]=await Promise.all([get('orders',id),get('counts',id),get('fdispatch',id),get('need',id),get('dispatch',id)]);DATA[s]={o:(o&&o.items)||{},c:c||{},fd:(fd&&fd.items)||{},rcv:(fd&&fd.rcv)||{},nd:(nd&&nd.items)||{},ds:ds||{}}}));
+ DATA._p=((await get('prod',D))||{}).items||{};show()}
+function bar(){return `<div class="noprint"><input type="date" class="pw" id="dt" value="${D}" onchange="D=this.value;load()"></div>
+<div class="tabs noprint">${[['o','অর্ডার'],['c','গোনা'],['f','কারখানা'],['a','সতর্কতা']].map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';show()">${x[1]}</button>`).join('')}</div>
+<div class="tabs noprint"><button class="alt" onclick="window.print()">PDF / প্রিন্ট</button><button class="alt" onclick="share()">শেয়ার</button><button class="alt" onclick="csv()">Excel</button></div>`}
+function sname(s){return IT.shops[s]}
+function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر الطلب • '+D+'</h3><div class="noprint"><button class="'+(MODE=='item'?'':'alt')+'" onclick="MODE=\'item\';show()">আইটেম অনুযায়ী</button> <button class="'+(MODE=='shop'?'':'alt')+'" onclick="MODE=\'shop\';show()">দোকান অনুযায়ী</button></div>';
+ if(MODE=='shop'){sh.forEach(s=>{const l=Object.values(DATA[s].o);h+='<div class="sh">'+sname(s)+'</div>'+(l.length?'<table>'+l.map(o=>`<tr><td class="l">${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>':'<div class="c">لا طلب</div>')});return h}
+ const m={};sh.forEach(s=>Object.values(DATA[s].o).forEach(o=>{(m[o.n]=m[o.n]||[]).push([s,o])}));
+ const names=IT.sale.filter(n=>m[n]).concat(Object.keys(m).filter(n=>!IT.sale.includes(n)));
+ if(!names.length)return h+'<div class="msg">কোনো অর্ডার নেই</div>';
+ return h+'<table>'+names.map(n=>`<tr><td class="l"><b>${n}</b></td><td class="l">${m[n].map(([s,o])=>sname(s)+' <b>'+qtxt(o)+'</b>').join('<br>')}</td></tr>`).join('')+'</table>'}
+function countsView(){const sh=Object.keys(IT.shops);let h='<h3>الجرد والهالك • '+D+'</h3>';const W=[];
+ sh.forEach(s=>{const c=DATA[s].c;if(!c.counts){h+='<div class="sh">'+sname(s)+'</div><div class="c red msg">গোনা জমা হয়নি</div>';return}
+  let w=0;Object.values(c.waste||{}).forEach(x=>w+=+x||0);W.push([s,w]);
+  h+='<div class="sh">'+sname(s)+' <span class="c">'+(c.by||'')+' '+hhmm(c.savedAt)+'</span></div><table><tr><th>صنف</th><th>جرد</th><th>هالك</th></tr>'+Object.keys(c.counts).map(n=>`<tr><td class="l">${n}</td><td>${c.counts[n]}</td><td class="${(c.waste||{})[n]?'red':''}">${(c.waste||{})[n]??''}</td></tr>`).join('')+'</table>'+(c.note?'<div class="msg">'+c.note+'</div>':'')});
+ W.sort((a,b)=>b[1]-a[1]);if(W.length)h='<h3>الهالك (ترتيب)</h3><table>'+W.map((x,i)=>`<tr><td>${i+1}</td><td class="l">${sname(x[0])}</td><td><b>${x[1]}</b></td></tr>`).join('')+'</table>'+h;return h}
+function factView(){const sh=Object.keys(IT.shops),P=DATA._p;const FL=Object.keys(P);const sent={};sh.forEach(s=>Object.entries(DATA[s].fd).forEach(([k,e])=>{(sent[k]=sent[k]||{n:e.n,t:0,by:{}});sent[k].t+=e.q;sent[k].by[s]=e.q}));
+ const keys=[...new Set([...Object.keys(P),...Object.keys(sent)])];let h='<h3>المصنع • '+D+'</h3>';if(!keys.length)return h+'<div class="msg">কিছু নেই</div>';
+ h+='<table><tr><th>صنف</th><th>إنتاج</th><th>مرسل</th><th>باقي</th></tr>'+keys.map(k=>{const p=P[k]?P[k].q:0,s=sent[k]?sent[k].t:0,n=(P[k]||sent[k]).n,d=p-s;return `<tr class="${d<0?'red':''}"><td class="l">${n}</td><td>${p}</td><td>${s}</td><td><b>${d}</b></td></tr>`}).join('')+'</table>';
+ sh.forEach(s=>{const e=Object.values(DATA[s].fd);if(e.length)h+='<div class="sh">'+sname(s)+'</div><table>'+e.map(x=>`<tr><td class="l">${x.n}</td><td><b>${x.q}</b></td><td class="c">${x.adds.map(a=>a.by+' '+hhmm(a.t)).join('، ')}</td></tr>`).join('')+'</table>'});
+ return h}
+function alertsView(){const sh=Object.keys(IT.shops);let h='<h3>تنبيهات • '+D+'</h3>',n=0;
+ sh.forEach(s=>{const d=DATA[s];const nr=[];Object.entries(d.fd).forEach(([k,e])=>{if(d.rcv[k])nr.push(e.n+' (المصنع)')});(d.ds.notReceived||[]).forEach(c=>{const it=IT.supplies.find(x=>x.code==c);nr.push((it?it.name:c)+' (مستلزمات)')});
+  const nd=Object.values(d.nd).filter(x=>!x.out).map(x=>x.n+' — '+(x.by||''));
+  if(nr.length){n++;h+='<div class="sh">'+sname(s)+' • لم يصل</div>'+nr.map(x=>'<div class="msg red">'+x+'</div>').join('')}
+  if(nd.length){n++;h+='<div class="sh">'+sname(s)+' • يحتاج مرة أخرى</div>'+nd.map(x=>'<div class="msg red">'+x+'</div>').join('')}});
+ return n?h:h+'<div class="msg ok">কোনো সতর্কতা নেই ✔</div>'}
+function show(){app.innerHTML=bar()+({o:ordersView,c:countsView,f:factView,a:alertsView}[TAB])()}
+function plain(){const t=document.createElement('div');t.innerHTML=({o:ordersView,c:countsView,f:factView,a:alertsView}[TAB])();return [...t.querySelectorAll('h3,.sh,tr,.msg')].map(e=>e.tagName=='TR'?[...e.children].map(c=>c.innerText||c.textContent).join(' | '):(e.innerText||e.textContent)).join('\n')}
+async function share(){const x=plain();try{if(navigator.share)await navigator.share({text:x});else{await navigator.clipboard.writeText(x);alert('نسخ ✔')}}catch(e){}}
+function csv(){const rows=plain().split('\n').map(l=>l.split(' | ').map(c=>'"'+c.replace(/"/g,'""')+'"').join(','));const b=new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='KH_'+TAB+'_'+D+'.csv';a.click()}
+boot();
+</script></body></html>
