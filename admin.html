@@ -53,7 +53,7 @@ async function load(){app.innerHTML='<p>লোড হচ্ছে…</p>';const 
  await Promise.all(sh.map(async s=>{const id=D+'_'+s;const [o,c,fd,nd,ds]=await Promise.all([get('orders',id),get('counts',id),get('fdispatch',id),get('need',id),get('dispatch',id)]);DATA[s]={o:(o&&o.items)||{},c:c||{},fd:(fd&&fd.items)||{},rcv:(fd&&fd.rcv)||{},nd:(nd&&nd.items)||{},ds:ds||{}}}));
  DATA._p=((await get('prod',D))||{}).items||{};show()}
 function bar(){return `<div class="noprint"><input type="date" class="pw" id="dt" value="${D}" onchange="D=this.value;load()"></div>
-<div class="tabs noprint">${[['o','অর্ডার'],['c','গোনা'],['f','কারখানা'],['a','সতর্কতা']].map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';show()">${x[1]}</button>`).join('')}</div>
+<div class="tabs noprint">${[['o','অর্ডার'],['s','সরঞ্জাম'],['c','গোনা'],['f','কারখানা'],['a','সতর্কতা']].map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';show()">${x[1]}</button>`).join('')}</div>
 <div class="tabs noprint"><button class="alt" onclick="window.print()">PDF / প্রিন্ট</button><button class="alt" onclick="share()">শেয়ার</button><button class="alt" onclick="csv()">Excel</button></div>`}
 function sname(s){return IT.shops[s]}
 function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر الطلب • '+D+'</h3><div class="noprint"><button class="'+(MODE=='item'?'':'alt')+'" onclick="MODE=\'item\';show()">আইটেম অনুযায়ী</button> <button class="'+(MODE=='shop'?'':'alt')+'" onclick="MODE=\'shop\';show()">দোকান অনুযায়ী</button></div>';
@@ -62,6 +62,9 @@ function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر ال�
  const names=IT.sale.filter(n=>m[n]).concat(Object.keys(m).filter(n=>!IT.sale.includes(n)));
  if(!names.length)return h+'<div class="msg">কোনো অর্ডার নেই</div>';
  return h+'<table>'+names.map(n=>`<tr><td class="l"><b>${n}</b></td><td class="l">${m[n].map(([s,o])=>sname(s)+' <b>'+qtxt(o)+'</b>').join('<br>')}</td></tr>`).join('')+'</table>'}
+function supView(){const sh=Object.keys(IT.shops);let h='<h3>طلبات المستلزمات • '+D+'</h3>',n=0;
+ sh.forEach(s=>{const l=Object.values(DATA[s].o).filter(o=>o.sec=='sp');h+='<div class="sh">'+sname(s)+'</div>';if(l.length){n++;h+='<table>'+l.map(o=>`<tr><td class="l">${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>'}else h+='<div class="c">لا طلب</div>'});
+ return n?h:h+'<div class="msg">কোনো সরঞ্জামের অর্ডার নেই</div>'}
 function countsView(){const sh=Object.keys(IT.shops);let h='<h3>الجرد والهالك • '+D+'</h3>';const W=[];
  sh.forEach(s=>{const c=DATA[s].c;if(!c.counts){h+='<div class="sh">'+sname(s)+'</div><div class="c red msg">গোনা জমা হয়নি</div>';return}
   let w=0;Object.values(c.waste||{}).forEach(x=>w+=+x||0);W.push([s,w]);
@@ -78,8 +81,8 @@ function alertsView(){const sh=Object.keys(IT.shops);let h='<h3>تنبيهات �
   if(nr.length){n++;h+='<div class="sh">'+sname(s)+' • لم يصل</div>'+nr.map(x=>'<div class="msg red">'+x+'</div>').join('')}
   if(nd.length){n++;h+='<div class="sh">'+sname(s)+' • يحتاج مرة أخرى</div>'+nd.map(x=>'<div class="msg red">'+x+'</div>').join('')}});
  return n?h:h+'<div class="msg ok">কোনো সতর্কতা নেই ✔</div>'}
-function show(){app.innerHTML=bar()+({o:ordersView,c:countsView,f:factView,a:alertsView}[TAB])()}
-function plain(){const t=document.createElement('div');t.innerHTML=({o:ordersView,c:countsView,f:factView,a:alertsView}[TAB])();return [...t.querySelectorAll('h3,.sh,tr,.msg')].map(e=>e.tagName=='TR'?[...e.children].map(c=>c.innerText||c.textContent).join(' | '):(e.innerText||e.textContent)).join('\n')}
+function show(){app.innerHTML=bar()+({o:ordersView,s:supView,c:countsView,f:factView,a:alertsView}[TAB])()}
+function plain(){const t=document.createElement('div');t.innerHTML=({o:ordersView,s:supView,c:countsView,f:factView,a:alertsView}[TAB])();return [...t.querySelectorAll('h3,.sh,tr,.msg')].map(e=>e.tagName=='TR'?[...e.children].map(c=>c.innerText||c.textContent).join(' | '):(e.innerText||e.textContent)).join('\n')}
 async function share(){const x=plain();try{if(navigator.share)await navigator.share({text:x});else{await navigator.clipboard.writeText(x);alert('نسخ ✔')}}catch(e){}}
 function csv(){const rows=plain().split('\n').map(l=>l.split(' | ').map(c=>'"'+c.replace(/"/g,'""')+'"').join(','));const b=new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='KH_'+TAB+'_'+D+'.csv';a.click()}
 boot();
