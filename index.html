@@ -82,12 +82,13 @@ function secList(k){const l=IT.sale.map(n=>({n,g:IT.groups[n]})).filter(o=>(SECM
 const UNIT={'مبرومة':'tray','جبنية':'tray','ورق عنب':'tray2','ملفوف':'tray2','باخمري':'kg','مقلية':'kg','مقصقص':'kg'};
 const unitOf=o=>UNIT[o.n]||(o.g=='مقليات'?'box':'');
 const ULBL={tray:['صحن','Tray'],box:['صندوق','Box'],kg:['كيلو','Kg'],'':['','']};
-const OID=()=>today()+'_'+SHOP;
+const ODAY=()=>new Date(Date.now()+3*3600e3-6*3600e3).toISOString().slice(0,10); // order day rolls over at 06:00 Saudi time, so orders written until 02:00 stay with the same evening
+const OID=()=>ODAY()+'_'+SHOP;
 async function lines(){const d=await get('orders',OID());const out={};Object.values((d&&d.items)||{}).forEach(v=>out[v.n]=v);return out}
 async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/'+OID())||'null')||{shop:SHOP,items:{}};d.items=fn(d.items||{});localStorage.setItem('orders/'+OID(),JSON.stringify(d));return}
  const ref=DB.collection('orders').doc(OID());await DB.runTransaction(async t=>{const sn=await t.get(ref);const d=sn.exists?sn.data():{shop:SHOP,items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
 async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v'),L=await lines();
- const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&hourNow()>=CUT[OSEL];
+ const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&(hourNow()>=CUT[OSEL]||hourNow()<6);
  const bar='<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>';
  const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine,u=unitOf(o),dis=(late||other)?'disabled':'';
   const inp=u=='tray2'?`<div style="display:flex;gap:6px;flex-direction:column"><label class="c">${T('صحن صغير','Small tray')} <input inputmode="numeric" id="o${i}" value="${l&&l.q?l.q:''}" placeholder="0" ${dis}></label><label class="c">${T('صحن كبير','Large tray')} <input inputmode="numeric" id="p${i}" value="${l&&l.q2?l.q2:''}" placeholder="0" ${dis}></label></div>`
