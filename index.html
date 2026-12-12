@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KH</title><meta name="theme-color" content="#97533a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{--cream:#f8ede2;--sand:#dcc1a3;--tan:#b39d7e;--brown:#97533a;--dark:#2b2420;--orange:#e8602c;--yellow:#f2b02e}
+body{font-family:system-ui,Arial;margin:0;background:var(--cream);color:var(--dark);font-size:18px}
+header{background:var(--cream);padding:12px 16px 6px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--sand)}
+header img{width:54px;height:54px;border-radius:50%}
+header .t{flex:1;font-size:20px;color:var(--brown);font-weight:600}
+.band{height:12px;background:linear-gradient(135deg,var(--orange) 25%,transparent 25%) -8px 0,linear-gradient(225deg,var(--yellow) 25%,transparent 25%) -8px 0,linear-gradient(315deg,var(--brown) 25%,transparent 25%),linear-gradient(45deg,var(--tan) 25%,transparent 25%);background-size:16px 16px;background-color:var(--cream)}
+main{padding:12px;max-width:560px;margin:auto}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1}
+button{font-size:18px;padding:12px;border:0;border-radius:12px;background:var(--brown);color:#fff}
+button.alt{background:var(--sand);color:var(--dark)}
+.row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:6px 0}
+.row .n{flex:1}.row input{width:84px;font-size:20px;text-align:center;padding:8px;border:1px solid var(--tan);border-radius:8px;background:var(--cream)}
+.red{background:#fde2dc;border-color:var(--orange)}.ok{background:#e8f0dc}.c{color:#8a7a68;font-size:13px}
+h3{color:var(--brown);border-bottom:2px solid var(--yellow);display:inline-block;padding-bottom:2px}
+input.pw{width:100%;box-sizing:border-box;margin:8px 0;font-size:20px;padding:10px;border:1px solid var(--tan);border-radius:8px}
+.msg{padding:10px;border-radius:10px;background:#fff3d1;margin:8px 0}
+</style></head><body>
+<header><img src="logo.png" alt=""><div class="t" id="hd">بيت الخمير</div></header><div class="band"></div><main id="app"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const P=new URLSearchParams(location.search),SHOP=P.get('shop')||'';
+const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+let DB=null,AUTH=null,IT=null;
+const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth();}
+async function get(col,id){if(demo){return JSON.parse(localStorage.getItem(col+'/'+id)||'null')}
+ const d=await DB.collection(col).doc(id).get();return d.exists?d.data():null}
+async function put(col,id,v){if(demo){localStorage.setItem(col+'/'+id,JSON.stringify(v));return}
+ await DB.collection(col).doc(id).set(v,{merge:true})}
+let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
+function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
+async function boot(){IT=await (await fetch('items.json')).json();if(IT.shops[SHOP])setupPWA();if(IT.shops[SHOP]&&await needLock())return;
+ if(!IT.shops[SHOP]){app.innerHTML='<div class="msg">الرابط غير صحيح</div>';return}
+ $('#hd').innerHTML=IT.shops[SHOP]+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button> <button class="alt" style="padding:4px 10px;font-size:14px" onclick="lockMenu()">'+T('قفل','লক')+'</button></span>';
+ if(demo)return main();
+ if(AUTH.currentUser)return main();
+ const K=P.get('k');if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','লিংক বাতিল হয়েছে, নতুন লিংক চান')+'</div>';return}}
+ app.innerHTML='<p>'+T('كلمة السر','পাসওয়ার্ড')+'</p><input class="pw" id="pw" type="password"><button onclick="login()">دخول</button><div id="e"></div>'}
+async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',$('#pw').value);main()}catch(e){$('#e').innerHTML='<div class="msg">'+T('كلمة السر خطأ','পাসওয়ার্ড ভুল')+'</div>'}}
+async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','আপনার নাম কী?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','নাম')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','চালিয়ে যান')+'</button>';return}
+ app.innerHTML='<div class="tabs"><button id="t1" onclick="recv()">'+T('الاستلام','পেয়েছি')+'</button><button id="t3" class="alt" onclick="order()">'+T('الطلب','অর্ডার')+'</button><button id="t2" class="alt" onclick="count()">'+T('الجرد','গোনা')+'</button></div><div id="v"></div>';recv()}
+function tab(n){[1,2,3].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
+async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id);const v=$('#v');
+ if(!d||!d.items||!Object.keys(d.items).length){v.innerHTML='<div class="msg">'+T('لا يوجد شحن اليوم','আজ কিছু পাঠানো হয়নি')+'</div>';return}
+ const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
+ v.innerHTML=Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
+ `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','পেয়েছি')}</button>`}
+async function mark(c){const id=today()+'_'+SHOP,d=await get('dispatch',id);let nr=d.notReceived||[];nr=nr.includes(c)?nr.filter(x=>x!=c):nr.concat(c);await put('dispatch',id,{notReceived:nr});recv()}
+async function gotit(){await put('dispatch',today()+'_'+SHOP,{received:true,receivedAt:Date.now(),receivedBy:WHO()});recv()}
+async function count(){tab(2);const id=today()+'_'+SHOP,d=(await get('counts',id))||{counts:{},waste:{}};const v=$('#v');
+ let lg='';const rows=IT.sale.map((n,i)=>`${IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):''}<div class="row"><div class="n">${n}</div><input inputmode="numeric" id="c${i}" value="${d.counts[n]??''}" placeholder="جرد"><input inputmode="numeric" id="w${i}" value="${d.waste[n]??''}" placeholder="تالف" style="background:#fff4e0"></div>`).join('');
+ v.innerHTML='<div class="c">'+T('الأول: الجرد • الثاني: التالف','প্রথম: গোনা • দ্বিতীয়: ওয়েস্ট')+'</div>'+rows+'<textarea id="note" style="width:100%;margin-top:8px" rows="2" placeholder="ملاحظة (اختياري)">'+(d.note||'')+'</textarea><button style="width:100%;margin-top:10px" onclick="save()">'+T('إرسال','জমা দিন')+'</button><div id="s"></div>'}
+async function save(){const counts={},waste={};IT.sale.forEach((n,i)=>{const c=$('#c'+i).value,w=$('#w'+i).value;if(c!=='')counts[n]=+c;if(w!=='')waste[n]=+w});
+ await put('counts',today()+'_'+SHOP,{counts,waste,note:$('#note').value,savedAt:Date.now(),by:WHO()});$('#s').innerHTML='<div class="msg ok">'+T('تم الحفظ ✔','জমা হয়েছে')+'</div>'}
+const OSEC=[['mq','مقليات','মাকলিয়াত'],['mk','مخبوزات','মাখবুযাত'],['as','عصيد','আসিদ'],['sp','مستلزمات','সরঞ্জাম']];
+const SECMAP={'مقليات':'mq','صوصات':'mq','بوكسات':'mq','ورق عنب وملفوف':'mq','مخبوزات':'mk','أطباق':'as','مشروبات':'sp'};
+const CUT={as:21};
+const hourNow=()=>new Date(Date.now()+3*3600e3).getUTCHours();
+let OSEL=localStorage.getItem('osec')||'mq';
+function secList(k){const l=IT.sale.map(n=>({n,g:IT.groups[n]})).filter(o=>(SECMAP[o.g]||'sp')==k&&!(k=='as'&&o.n=='هريس'&&false));
+ return k=='sp'?l.concat(IT.supplies.map(x=>({n:x.name,g:'مستلزمات'}))):l}
+const LID=n=>today()+'_'+SHOP+'__'+encodeURIComponent(n);
+async function lines(){const out={};if(demo){Object.keys(localStorage).filter(k=>k.startsWith('orderLines/'+today()+'_'+SHOP+'__')).forEach(k=>{const v=JSON.parse(localStorage[k]);out[v.n]=v});return out}
+ const q=await DB.collection('orderLines').where('ds','==',today()+'_'+SHOP).get();q.forEach(d=>{const v=d.data();out[v.n]=v});return out}
+async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v'),L=await lines();
+ const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&hourNow()>=CUT[OSEL];
+ const bar='<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>';
+ const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine;
+  return `<div class="row ${other?'ok':''}"><div class="n">${o.n}${other?'<div class="c">'+T('طلب من: ','অর্ডার করেছেন: ')+l.by+'</div>':''}</div><input inputmode="numeric" id="o${i}" value="${l?l.q:''}" placeholder="0" ${(late||other)?'disabled':''}></div>`}).join('');
+ v.innerHTML=bar+(late?'<div class="msg">'+T('انتهى وقت الطلب (9 مساءً)','অর্ডারের সময় শেষ (রাত ৯টা)')+'</div>':'')+rows+(late?'':'<button style="width:100%;margin-top:10px" onclick="saveOrder()">'+T('إرسال الطلب','অর্ডার জমা দিন')+'</button>')+'<div id="s"></div>'}
+async function saveOrder(){let bad=[];const L=await lines();
+ for(let i=0;i<window._ol.length;i++){const n=window._ol[i].n,el=$('#o'+i);if(el.disabled)continue;const q=el.value===''?0:+el.value,cur=L[n],id=LID(n);
+  const rec={n,q,by:WHO(),dev:DEV,ds:today()+'_'+SHOP,sec:OSEL,t:Date.now()};
+  if(demo){const k='orderLines/'+id,ex=JSON.parse(localStorage.getItem(k)||'null');if(ex&&ex.dev!==DEV){bad.push(n);continue}if(q>0)localStorage.setItem(k,JSON.stringify(rec));else localStorage.removeItem(k)}
+  else{const ref=DB.collection('orderLines').doc(id);try{await DB.runTransaction(async t=>{const sn=await t.get(ref);if(sn.exists&&sn.data().dev!==DEV)throw 'x';if(q>0)t.set(ref,rec);else if(sn.exists)t.delete(ref)})}catch(e){if(e==='x')bad.push(n);else throw e}}}
+ await order();$('#s').innerHTML=bad.length?'<div class="msg">'+T('سبقك شخص آخر في: ','অন্য কেউ আগে করেছে: ')+bad.join('، ')+'</div>':'<div class="msg ok">'+T('تم إرسال الطلب ✔','অর্ডার জমা হয়েছে')+'</div>'}
+
+function setupPWA(){const nm=IT.shops[SHOP];document.title='بيت الخمير - '+nm;
+ const man={name:'بيت الخمير - '+nm,short_name:nm,start_url:location.pathname+'?shop='+SHOP,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};
+ const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
+const LK='lock_'+SHOP,sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(SHOP+':'+t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function lockCfg(){try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}}
+async function needLock(){const c=lockCfg();if(!c||sessionStorage.getItem('unl')=='1')return false;
+ app.innerHTML='<h3>'+T('التطبيق مقفل','অ্যাপ লক করা')+'</h3><input class="pw" id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button onclick="tryPin()" style="width:100%">'+T('فتح','খুলুন')+'</button>'+(c.cred?'<button class="alt" onclick="tryFinger()" style="width:100%;margin-top:8px">'+T('بصمة الإصبع','আঙুলের ছাপ')+'</button>':'')+'<div id="e"></div>';
+ if(c.cred)tryFinger();return true}
+async function tryPin(){const c=lockCfg();if(await sha($('#pin').value)==c.pin){sessionStorage.setItem('unl','1');boot()}else $('#e').innerHTML='<div class="msg">'+T('رمز خاطئ','ভুল পিন')+'</div>'}
+async function tryFinger(){try{const c=lockCfg();await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:ub(c.cred),type:'public-key',transports:['internal']}],userVerification:'required',timeout:60000}});sessionStorage.setItem('unl','1');boot()}catch(e){}}
+async function lockMenu(){const c=lockCfg();app.innerHTML='<h3>'+T('القفل','লক')+'</h3>'+(c?'<p>'+T('القفل مفعّل','লক চালু আছে')+'</p><button onclick="localStorage.removeItem(LK);boot()" style="width:100%">'+T('إلغاء القفل','লক বন্ধ করুন')+'</button>':'<input class="pw" id="np" type="password" inputmode="numeric" maxlength="6" placeholder="'+T('رمز من 4-6 أرقام','৪-৬ সংখ্যার পিন')+'"><button onclick="setPin()" style="width:100%">'+T('تفعيل القفل','লক চালু করুন')+'</button>')+'<button class="alt" onclick="boot()" style="width:100%;margin-top:8px">'+T('رجوع','ফিরে যান')+'</button><div id="e"></div>';
+ if(c&&!c.cred&&window.PublicKeyCredential)app.innerHTML+='<button onclick="addFinger()" style="width:100%;margin-top:8px">'+T('إضافة بصمة','আঙুলের ছাপ যোগ করুন')+'</button>'}
+async function setPin(){const v=$('#np').value;if(!/^\d{4,6}$/.test(v)){$('#e').innerHTML='<div class="msg">'+T('4-6 أرقام','৪-৬ সংখ্যা')+'</div>';return}localStorage.setItem(LK,JSON.stringify({pin:await sha(v)}));sessionStorage.setItem('unl','1');lockMenu()}
+async function addFinger(){try{const cr=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'KH'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:SHOP,displayName:SHOP},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+ const c=lockCfg();c.cred=b64(cr.rawId);localStorage.setItem(LK,JSON.stringify(c));lockMenu()}catch(e){$('#e').innerHTML='<div class="msg">'+T('غير مدعوم على هذا الجهاز','এই ফোনে সম্ভব হয়নি')+'</div>'}}
+function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setItem('who',v);main()}
+const WHO=()=>localStorage.getItem('who')||'';
+const DEV=(()=>{let d=localStorage.getItem('dev');if(!d){d=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('dev',d)}return d})();
+boot();
+</script></body></html>
