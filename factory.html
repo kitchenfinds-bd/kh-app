@@ -41,7 +41,7 @@ let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:a+' •
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
 const WHO=()=>localStorage.getItem('who')||'';
 function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setItem('who',v);main()}
-async function boot(){IT=await (await fetch('items.json')).json();FL=IT.sale.filter(n=>FACT.includes(IT.groups[n]));
+async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();FL=IT.sale.filter(n=>FACT.includes(IT.groups[n]));
  $('#hd').innerHTML=T('المصنع','কারখানা')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button></span>';
  if(demo||AUTH.currentUser)return main();
  const K=P.get('k');

@@ -36,7 +36,7 @@ async function put(col,id,v){if(demo){localStorage.setItem(col+'/'+id,JSON.strin
  await DB.collection(col).doc(id).set(v,{merge:true})}
 let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
-async function boot(){IT=await (await fetch('items.json')).json();if(IT.shops[SHOP])setupPWA();if(IT.shops[SHOP]&&await needLock())return;
+async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();if(IT.shops[SHOP])setupPWA();if(IT.shops[SHOP]&&await needLock())return;
  if(!IT.shops[SHOP]){app.innerHTML='<div class="msg">الرابط غير صحيح</div>';return}
  $('#hd').innerHTML=IT.shops[SHOP]+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button> <button class="alt" style="padding:4px 10px;font-size:14px" onclick="lockMenu()">'+T('قفل','লক')+'</button></span>';
  if(demo)return main();
