@@ -46,7 +46,7 @@ async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).js
  $('#hd').innerHTML=T('المصنع','Factory')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'en\':LANG==\'en\'?\'mix\':\'ar\')">'+(LANG=='ar'?'English':LANG=='en'?'عربي + English':'عربي')+'</button></span>';
  if(demo)return main();
  const K=P.get('k'),u=await authReady(),EXP='factory@kh-inv.app';
- if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','Link expired, ask for a new link')+'</div>';return}}
+ if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);if(!/iPhone|iPad|iPod/.test(navigator.userAgent))history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','Link expired, ask for a new link')+'</div>';return}}
  if(u&&u.email===EXP)return main();
  if(u)await AUTH.signOut();
  app.innerHTML='<div class="msg">'+T('الرابط غير صالح','Invalid link')+'</div>'}
@@ -81,7 +81,7 @@ async function needs(){tab(3);const v=$('#v');v.innerHTML='...';const out=[];
  v.innerHTML=out.length?out.map(o=>`<div class="row ${o.sent?'ok':o.x.out?'':'red'}"><div class="n"><b>${o.a}</b> • ${o.x.n}<div class="c">${o.x.by} ${hhmm(o.x.t)}</div></div>${o.sent?'<span>✔ '+T('أُرسل','Sent')+'</span>':o.x.out?'<span>'+T('لا يوجد','None')+'</span>':`<button style="padding:8px 12px;font-size:16px" onclick="send('${o.s}')">${T('إرسال','Send')}</button><button class="alt" style="padding:8px 12px;font-size:16px" onclick="noStock('${o.s}','${o.k}')">${T('لا يوجد','None')}</button>`}</div>`).join(''):'<div class="msg">'+T('لا توجد طلبات اليوم','No requests today')+'</div>'}
 async function noStock(s,k){await tx('need',today()+'_'+s,it=>{if(it[k])it[k].out=true;return it});needs()}
 
-function pwa(nm){document.title=nm;const man={name:nm,short_name:nm,start_url:location.pathname,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
+function pwa(nm){document.title=nm;const man={name:nm,short_name:nm,start_url:/iPhone|iPad|iPod/.test(navigator.userAgent)?location.href:location.pathname,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
 pwa('مصنع الخمير');
 boot();
 </script></body></html>

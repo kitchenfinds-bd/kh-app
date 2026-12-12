@@ -44,7 +44,7 @@ async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).js
  const K=P.get('k'),u=await authReady(),EXP=SHOP+'@kh-inv.app';
  if(!K&&u&&u.email===EXP)return main();
  if(!K&&u)await AUTH.signOut();
- if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','Link expired, ask for a new link')+'</div>';return}}
+ if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);if(!/iPhone|iPad|iPod/.test(navigator.userAgent))history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','Link expired, ask for a new link')+'</div>';return}}
  app.innerHTML='<p>'+T('كلمة السر','Password')+'</p><input class="pw" id="pw" type="password"><button onclick="login()">دخول</button><div id="e"></div>'}
 async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',$('#pw').value);main()}catch(e){$('#e').innerHTML='<div class="msg">'+T('كلمة السر خطأ','Wrong password')+'</div>'}}
 async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','What is your name?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','Name')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','Continue')+'</button>';return}
@@ -115,7 +115,7 @@ async function saveOrder(){const bad=[];
  await order();$('#s').innerHTML=bad.length?'<div class="msg">'+T('سبقك شخص آخر في: ','Someone already did: ')+bad.join('، ')+'</div>':'<div class="msg ok">'+T('تم إرسال الطلب ✔','Order submitted')+'</div>'}
 
 function setupPWA(){const nm=IT.shops[SHOP];document.title='بيت الخمير - '+nm;
- const man={name:'بيت الخمير - '+nm,short_name:nm,start_url:location.pathname+'?shop='+SHOP,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};
+ const man={name:'بيت الخمير - '+nm,short_name:nm,start_url:/iPhone|iPad|iPod/.test(navigator.userAgent)?location.href:location.pathname+'?shop='+SHOP,scope:location.pathname.replace(/[^/]*$/,''),display:'standalone',background_color:'#f8ede2',theme_color:'#97533a',lang:'ar',dir:'rtl',icons:[{src:new URL('icon-192.png',location.href).href,sizes:'192x192',type:'image/png'},{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]};
  const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));document.head.appendChild(l)}
 const LK='lock_'+SHOP,sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(SHOP+':'+t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
