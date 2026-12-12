@@ -76,6 +76,9 @@ const hourNow=()=>new Date(Date.now()+3*3600e3).getUTCHours();
 let OSEL=localStorage.getItem('osec')||'mq';
 function secList(k){const l=IT.sale.map(n=>({n,g:IT.groups[n]})).filter(o=>(SECMAP[o.g]||'sp')==k&&!(k=='as'&&o.n=='هريس'&&false));
  return k=='sp'?l.concat(IT.supplies.map(x=>({n:x.name,g:'مستلزمات'}))):l}
+const UNIT={'مبرومة':'tray','جبنية':'tray','ورق عنب':'tray2','ملفوف':'tray2','مكس ورق عنب وملفوف':'tray2','باخمري':'kg','مقلية':'kg','مقصقص':'kg'};
+const unitOf=o=>UNIT[o.n]||(o.g=='مقليات'?'box':'');
+const ULBL={tray:['صحن','সাহান'],box:['صندوق','বক্স'],kg:['كيلو','কেজি'],'':['','']};
 const OID=()=>today()+'_'+SHOP;
 async function lines(){const d=await get('orders',OID());const out={};Object.values((d&&d.items)||{}).forEach(v=>out[v.n]=v);return out}
 async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/'+OID())||'null')||{shop:SHOP,items:{}};d.items=fn(d.items||{});localStorage.setItem('orders/'+OID(),JSON.stringify(d));return}
@@ -83,13 +86,15 @@ async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/
 async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v'),L=await lines();
  const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&hourNow()>=CUT[OSEL];
  const bar='<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>';
- const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine;
-  return `<div class="row ${other?'ok':''}"><div class="n">${o.n}${other?'<div class="c">'+T('طلب من: ','অর্ডার করেছেন: ')+l.by+'</div>':''}</div><input inputmode="numeric" id="o${i}" value="${l?l.q:''}" placeholder="0" ${(late||other)?'disabled':''}></div>`}).join('');
+ const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine,u=unitOf(o),dis=(late||other)?'disabled':'';
+  const inp=u=='tray2'?`<div style="display:flex;gap:6px;flex-direction:column"><label class="c">${T('صحن صغير','ছোট সাহান')} <input inputmode="numeric" id="o${i}" value="${l&&l.q?l.q:''}" placeholder="0" ${dis}></label><label class="c">${T('صحن كبير','বড় সাহান')} <input inputmode="numeric" id="p${i}" value="${l&&l.q2?l.q2:''}" placeholder="0" ${dis}></label></div>`
+   :`<input inputmode="numeric" id="o${i}" value="${l?l.q:''}" placeholder="0" ${dis}>${u?'<span class="c">'+T(ULBL[u][0],ULBL[u][1])+'</span>':''}`;
+  return `<div class="row ${other?'ok':''}"><div class="n">${o.n}${other?'<div class="c">'+T('طلب من: ','অর্ডার করেছেন: ')+l.by+'</div>':''}</div>${inp}</div>`}).join('');
  v.innerHTML=bar+(late?'<div class="msg">'+T('انتهى وقت الطلب (9 مساءً)','অর্ডারের সময় শেষ (রাত ৯টা)')+'</div>':'')+rows+(late?'':'<button style="width:100%;margin-top:10px" onclick="saveOrder()">'+T('إرسال الطلب','অর্ডার জমা দিন')+'</button>')+'<div id="s"></div>'}
 async function saveOrder(){const bad=[];
- const vals=[];for(let i=0;i<window._ol.length;i++){const el=$('#o'+i);if(el.disabled)continue;vals.push([window._ol[i].n,el.value===''?0:+el.value])}
- await txo(it=>{bad.length=0;for(const [n,q] of vals){const k=KEY(n),cur=it[k];if(cur&&cur.dev!==DEV){bad.push(n);continue}
-   if(q>0)it[k]={n,q,by:WHO(),dev:DEV,sec:OSEL,t:Date.now()};else delete it[k]}return it});
+ const vals=[];for(let i=0;i<window._ol.length;i++){const el=$('#o'+i);if(el.disabled)continue;const o=window._ol[i],u=unitOf(o),pe=$('#p'+i);vals.push([o.n,el.value===''?0:+el.value,pe?(pe.value===''?0:+pe.value):0,u])}
+ await txo(it=>{bad.length=0;for(const [n,q,q2,u] of vals){const k=KEY(n),cur=it[k];if(cur&&cur.dev!==DEV){bad.push(n);continue}
+   if(q>0||q2>0)it[k]={n,q,q2,u,by:WHO(),dev:DEV,sec:OSEL,t:Date.now()};else delete it[k]}return it});
  await order();$('#s').innerHTML=bad.length?'<div class="msg">'+T('سبقك شخص آخر في: ','অন্য কেউ আগে করেছে: ')+bad.join('، ')+'</div>':'<div class="msg ok">'+T('تم إرسال الطلب ✔','অর্ডার জমা হয়েছে')+'</div>'}
 
 function setupPWA(){const nm=IT.shops[SHOP];document.title='بيت الخمير - '+nm;
