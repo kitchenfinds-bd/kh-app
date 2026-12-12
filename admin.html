@@ -45,33 +45,33 @@ const qtxt=o=>o.u=='tray2'?[o.q?o.q+' صغير':'',o.q2?o.q2+' كبير':''].fil
 async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();
  if(demo)return load();
  const K=P.get('k'),u=await authReady(),EXP='imam@kh-inv.app';
- if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','admin.html');return load()}catch(e){app.innerHTML='<div class="msg">লিঙ্ক ঠিক নয়</div>';return}}
+ if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','admin.html');return load()}catch(e){app.innerHTML='<div class="msg">Invalid link</div>';return}}
  if(u&&u.email===EXP)return load();
  if(u)await AUTH.signOut();
- app.innerHTML='<div class="msg">লিঙ্কটি ঠিক নয়</div>'}
-async function load(){app.innerHTML='<p>লোড হচ্ছে…</p>';const sh=Object.keys(IT.shops);DATA={};
+ app.innerHTML='<div class="msg">Invalid link</div>'}
+async function load(){app.innerHTML='<p>Loading…</p>';const sh=Object.keys(IT.shops);DATA={};
  await Promise.all(sh.map(async s=>{const id=D+'_'+s;const [o,c,fd,nd,ds]=await Promise.all([get('orders',id),get('counts',id),get('fdispatch',id),get('need',id),get('dispatch',id)]);DATA[s]={o:(o&&o.items)||{},c:c||{},fd:(fd&&fd.items)||{},rcv:(fd&&fd.rcv)||{},nd:(nd&&nd.items)||{},ds:ds||{}}}));
  DATA._p=((await get('prod',D))||{}).items||{};window._g=false;show()}
 function bar(){return `<div class="noprint"><input type="date" class="pw" id="dt" value="${D}" onchange="D=this.value;load()"></div>
-<div class="tabs noprint">${[['o','অর্ডার'],['s','সরঞ্জাম'],['g','গুদাম'],['k','কেনা'],['c','গোনা'],['f','কারখানা'],['a','সতর্কতা']].map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';show()">${x[1]}</button>`).join('')}</div>
-<div class="tabs noprint"><button class="alt" onclick="window.print()">PDF / প্রিন্ট</button><button class="alt" onclick="share()">শেয়ার</button><button class="alt" onclick="csv()">Excel</button></div>`}
+<div class="tabs noprint">${[['o','Orders'],['s','Supplies'],['g','Warehouse'],['k','Purchases'],['c','Counts'],['f','Factory'],['a','Alerts']].map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';show()">${x[1]}</button>`).join('')}</div>
+<div class="tabs noprint"><button class="alt" onclick="window.print()">PDF / Print</button><button class="alt" onclick="share()">Share</button><button class="alt" onclick="csv()">Excel</button></div>`}
 function sname(s){return IT.shops[s]}
-function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر الطلب • '+D+'</h3><div class="noprint"><button class="'+(MODE=='item'?'':'alt')+'" onclick="MODE=\'item\';show()">আইটেম অনুযায়ী</button> <button class="'+(MODE=='shop'?'':'alt')+'" onclick="MODE=\'shop\';show()">দোকান অনুযায়ী</button></div>';
+function ordersView(){const sh=Object.keys(IT.shops);let h='<h3>أوامر الطلب • '+D+'</h3><div class="noprint"><button class="'+(MODE=='item'?'':'alt')+'" onclick="MODE=\'item\';show()">By item</button> <button class="'+(MODE=='shop'?'':'alt')+'" onclick="MODE=\'shop\';show()">By shop</button></div>';
  if(MODE=='shop'){sh.forEach(s=>{const l=Object.values(DATA[s].o);h+='<div class="sh">'+sname(s)+'</div>'+(l.length?'<table>'+l.map(o=>`<tr><td class="l">${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>':'<div class="c">لا طلب</div>')});return h}
  const m={};sh.forEach(s=>Object.values(DATA[s].o).forEach(o=>{(m[o.n]=m[o.n]||[]).push([s,o])}));
  const names=IT.sale.filter(n=>m[n]).concat(Object.keys(m).filter(n=>!IT.sale.includes(n)));
- if(!names.length)return h+'<div class="msg">কোনো অর্ডার নেই</div>';
+ if(!names.length)return h+'<div class="msg">No orders</div>';
  return h+'<table>'+names.map(n=>`<tr><td class="l"><b>${n}</b></td><td class="l">${m[n].map(([s,o])=>sname(s)+' <b>'+qtxt(o)+'</b>').join('<br>')}</td></tr>`).join('')+'</table>'}
 function supView(){const sh=Object.keys(IT.shops);let h='<h3>طلبات المستلزمات • '+D+'</h3>',n=0;
  sh.forEach(s=>{const l=Object.values(DATA[s].o).filter(o=>o.sec=='sp');h+='<div class="sh">'+sname(s)+'</div>';if(l.length){n++;h+='<table>'+l.map(o=>`<tr><td class="l">${o.n}</td><td><b>${qtxt(o)}</b></td><td class="c">${o.by||''} ${hhmm(o.t)}</td></tr>`).join('')+'</table>'}else h+='<div class="c">لا طلب</div>'});
- return n?h:h+'<div class="msg">কোনো সরঞ্জামের অর্ডার নেই</div>'}
+ return n?h:h+'<div class="msg">No supplies orders</div>'}
 function countsView(){const sh=Object.keys(IT.shops);let h='<h3>الجرد والهالك • '+D+'</h3>';const W=[];
- sh.forEach(s=>{const c=DATA[s].c;if(!c.counts){h+='<div class="sh">'+sname(s)+'</div><div class="c red msg">গোনা জমা হয়নি</div>';return}
+ sh.forEach(s=>{const c=DATA[s].c;if(!c.counts){h+='<div class="sh">'+sname(s)+'</div><div class="c red msg">Count not submitted</div>';return}
   let w=0;Object.values(c.waste||{}).forEach(x=>w+=+x||0);W.push([s,w]);
   h+='<div class="sh">'+sname(s)+' <span class="c">'+(c.by||'')+' '+hhmm(c.savedAt)+'</span></div><table><tr><th>صنف</th><th>جرد</th><th>هالك</th></tr>'+Object.keys(c.counts).map(n=>`<tr><td class="l">${n}</td><td>${c.counts[n]}</td><td class="${(c.waste||{})[n]?'red':''}">${(c.waste||{})[n]??''}</td></tr>`).join('')+'</table>'+(c.note?'<div class="msg">'+c.note+'</div>':'')});
  W.sort((a,b)=>b[1]-a[1]);if(W.length)h='<h3>الهالك (ترتيب)</h3><table>'+W.map((x,i)=>`<tr><td>${i+1}</td><td class="l">${sname(x[0])}</td><td><b>${x[1]}</b></td></tr>`).join('')+'</table>'+h;return h}
 function factView(){const sh=Object.keys(IT.shops),P=DATA._p;const FL=Object.keys(P);const sent={};sh.forEach(s=>Object.entries(DATA[s].fd).forEach(([k,e])=>{(sent[k]=sent[k]||{n:e.n,t:0,by:{}});sent[k].t+=e.q;sent[k].by[s]=e.q}));
- const keys=[...new Set([...Object.keys(P),...Object.keys(sent)])];let h='<h3>المصنع • '+D+'</h3>';if(!keys.length)return h+'<div class="msg">কিছু নেই</div>';
+ const keys=[...new Set([...Object.keys(P),...Object.keys(sent)])];let h='<h3>المصنع • '+D+'</h3>';if(!keys.length)return h+'<div class="msg">Nothing</div>';
  h+='<table><tr><th>صنف</th><th>إنتاج</th><th>مرسل</th><th>باقي</th></tr>'+keys.map(k=>{const p=P[k]?P[k].q:0,s=sent[k]?sent[k].t:0,n=(P[k]||sent[k]).n,d=p-s;return `<tr class="${d<0?'red':''}"><td class="l">${n}</td><td>${p}</td><td>${s}</td><td><b>${d}</b></td></tr>`}).join('')+'</table>';
  sh.forEach(s=>{const e=Object.values(DATA[s].fd);if(e.length)h+='<div class="sh">'+sname(s)+'</div><table>'+e.map(x=>`<tr><td class="l">${x.n}</td><td><b>${x.q}</b></td><td class="c">${x.adds.map(a=>a.by+' '+hhmm(a.t)).join('، ')}</td></tr>`).join('')+'</table>'});
  return h}
@@ -80,11 +80,11 @@ function alertsView(){const sh=Object.keys(IT.shops);let h='<h3>تنبيهات �
   const nd=Object.values(d.nd).filter(x=>!x.out).map(x=>x.n+' — '+(x.by||''));
   if(nr.length){n++;h+='<div class="sh">'+sname(s)+' • لم يصل</div>'+nr.map(x=>'<div class="msg red">'+x+'</div>').join('')}
   if(nd.length){n++;h+='<div class="sh">'+sname(s)+' • يحتاج مرة أخرى</div>'+nd.map(x=>'<div class="msg red">'+x+'</div>').join('')}});
- return n?h:h+'<div class="msg ok">কোনো সতর্কতা নেই ✔</div>'}
+ return n?h:h+'<div class="msg ok">No alerts ✔</div>'}
 async function put(col,id,d){if(demo){const o=JSON.parse(localStorage.getItem(col+'/'+id)||'{}');localStorage.setItem(col+'/'+id,JSON.stringify(Object.assign(o,d)));return}await DB.collection(col).doc(id).set(d,{merge:true})}
 let WH={},PU={};
 async function loadG(){WH=(await get('warehouse','current'))||{};PU=((await get('purchases',D))||{}).items||{}}
-function gView(){const it=WH.items||{};let h='<h3>المخزن المركزي</h3><div class="c">'+(WH.updated?'آخر تحديث: '+WH.updated:'لم يُحدَّث بعد')+'</div><div class="noprint"><button onclick="saveG()">সেভ</button> <span id="gs"></span></div><table><tr><th>صنف</th><th>كمية</th></tr>';
+function gView(){const it=WH.items||{};let h='<h3>المخزن المركزي</h3><div class="c">'+(WH.updated?'آخر تحديث: '+WH.updated:'لم يُحدَّث بعد')+'</div><div class="noprint"><button onclick="saveG()">Save</button> <span id="gs"></span></div><table><tr><th>صنف</th><th>كمية</th></tr>';
  const names=IT.supplies.map(x=>x.name);Object.keys(it).forEach(n=>{if(!names.includes(n))names.push(n)});
  names.forEach((n,i)=>{h+=`<tr><td class="l">${n}</td><td><input class="gq" data-n="${n.replace(/"/g,'&quot;')}" inputmode="decimal" style="width:90px;font-size:20px;text-align:center" value="${it[n]??''}"></td></tr>`});return h+'</table>'}
 async function saveG(){const items={};document.querySelectorAll('.gq').forEach(e=>{if(e.value!=='')items[e.dataset.n]=+e.value});const u=new Date(Date.now()+3*3600e3).toISOString().slice(0,16).replace('T',' ');
