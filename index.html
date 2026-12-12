@@ -41,8 +41,10 @@ async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).js
  if(!IT.shops[SHOP]){app.innerHTML='<div class="msg">الرابط غير صحيح</div>';return}
  $('#hd').innerHTML=IT.shops[SHOP]+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button> <button class="alt" style="padding:4px 10px;font-size:14px" onclick="lockMenu()">'+T('قفل','লক')+'</button></span>';
  if(demo)return main();
- if(await authReady())return main();
- const K=P.get('k');if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','লিংক বাতিল হয়েছে, নতুন লিংক চান')+'</div>';return}}
+ const K=P.get('k'),u=await authReady(),EXP=SHOP+'@kh-inv.app';
+ if(!K&&u&&u.email===EXP)return main();
+ if(!K&&u)await AUTH.signOut();
+ if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','লিংক বাতিল হয়েছে, নতুন লিংক চান')+'</div>';return}}
  app.innerHTML='<p>'+T('كلمة السر','পাসওয়ার্ড')+'</p><input class="pw" id="pw" type="password"><button onclick="login()">دخول</button><div id="e"></div>'}
 async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',$('#pw').value);main()}catch(e){$('#e').innerHTML='<div class="msg">'+T('كلمة السر خطأ','পাসওয়ার্ড ভুল')+'</div>'}}
 async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','আপনার নাম কী?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','নাম')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','চালিয়ে যান')+'</button>';return}

@@ -44,9 +44,11 @@ function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setIt
 const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
 async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();FL=IT.sale.filter(n=>FACT.includes(IT.groups[n]));
  $('#hd').innerHTML=T('المصنع','কারখানা')+' • '+today()+'<span style="float:left"><button class="alt" style="padding:4px 10px;font-size:14px" onclick="setLang(LANG==\'ar\'?\'mix\':\'ar\')">'+(LANG=='ar'?'বাংলা + عربي':'عربي فقط')+'</button></span>';
- if(demo||await authReady())return main();
- const K=P.get('k');
- if(K){try{await AUTH.signInWithEmailAndPassword('factory@kh-inv.app',K);history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','লিঙ্ক বাতিল, নতুন লিঙ্ক চান')+'</div>';return}}
+ if(demo)return main();
+ const K=P.get('k'),u=await authReady(),EXP='factory@kh-inv.app';
+ if(K){try{await AUTH.signInWithEmailAndPassword(EXP,K);history.replaceState(null,'','?');return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطًا جديدًا','লিঙ্ক বাতিল, নতুন লিঙ্ক চান')+'</div>';return}}
+ if(u&&u.email===EXP)return main();
+ if(u)await AUTH.signOut();
  app.innerHTML='<div class="msg">'+T('الرابط غير صالح','লিঙ্কটি ঠিক নয়')+'</div>'}
 async function main(){if(!WHO()){app.innerHTML='<h3>'+T('ما اسمك؟','আপনার নাম কী?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','নাম')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','চালিয়ে যান')+'</button>';return}
  app.innerHTML='<div class="tabs"><button id="t1" onclick="prod()">'+T('الإنتاج','উৎপাদন')+'</button><button id="t2" class="alt" onclick="send()">'+T('الإرسال','পাঠানো')+'</button><button id="t3" class="alt" onclick="needs()">'+T('طلبات الفروع','দোকানের চাওয়া')+'</button></div><div id="v"></div>';prod()}

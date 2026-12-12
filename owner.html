@@ -37,7 +37,8 @@ let IT,TAB='waste',SHOPF='all',FROM=ago(6),TO=today();
 const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
 async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();
  if(demo)return show();
- if(!(await authReady())){const K=P.get('k');if(!K){app.innerHTML='<div class="msg">الرابط غير صالح</div>';return}
+ const K=P.get('k'),u=await authReady();if(u&&!K&&u.email!=='owner@kh-inv.app')await AUTH.signOut();
+ if(K||!AUTH.currentUser){if(!K){app.innerHTML='<div class="msg">الرابط غير صالح</div>';return}
   try{await AUTH.signInWithEmailAndPassword('owner@kh-inv.app',K);history.replaceState(null,'','owner.html')}catch(e){app.innerHTML='<div class="msg">الرابط غير صالح أو منتهي</div>';return}}
  const c=await DB.collection('config').doc('owner').get();const d=c.exists?c.data():{};
  if(!d.on||(d.expires&&Date.now()>d.expires)){app.innerHTML='<div class="msg">الوصول متوقف حالياً</div>';return}show()}
