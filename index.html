@@ -56,7 +56,7 @@ async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id
  const fi=Object.values((f&&f.items)||{});
  if(fi.length){const rc=f.rcv||{};h+='<h3>'+T('من المصنع','From factory')+'</h3>'+fi.map(e=>{const k=KEY(e.n);return `<div class="row ${rc[k]?'red':''}"><div class="n">${e.n}<div class="c">${e.adds.map(a=>a.q+' '+hhmm(a.t)).join(' + ')}</div></div><b>${e.q}</b><button class="alt" onclick="markF('${k}')">${rc[k]?'لم يصل ✔':'لم يصل'}</button></div>`}).join('')}
  if(d&&d.items&&Object.keys(d.items).length){const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
-  h+='<h3>'+T('مستلزمات','Supplies')+'</h3>'+Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
+  h+='<h3>'+T('أكياس وكراتين وأخرى','Bags, cartons & more')+'</h3>'+Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
   `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','Received')}</button>`}
  if(!h)h='<div class="msg">'+T('لا يوجد شحن اليوم','Nothing sent today')+'</div>';
  const nd=await get('need',id),ni=Object.values((nd&&nd.items)||{});
@@ -72,7 +72,7 @@ async function count(){tab(2);const id=today()+'_'+SHOP,d=(await get('counts',id
  v.innerHTML='<div class="c">'+T('الأول: الجرد • الثاني: التالف','First: count • Second: waste')+'</div>'+rows+'<textarea id="note" style="width:100%;margin-top:8px" rows="2" placeholder="ملاحظة (اختياري)">'+(d.note||'')+'</textarea><button style="width:100%;margin-top:10px" onclick="save()">'+T('إرسال','Submit')+'</button><div id="s"></div>'}
 async function save(){const counts={},waste={};IT.sale.forEach((n,i)=>{const c=$('#c'+i).value,w=$('#w'+i).value;if(c!=='')counts[n]=+c;if(w!=='')waste[n]=+w});
  await put('counts',today()+'_'+SHOP,{counts,waste,note:$('#note').value,savedAt:Date.now(),by:WHO()});$('#s').innerHTML='<div class="msg ok">'+T('تم الحفظ ✔','Saved')+'</div>'}
-const OSEC=[['mq','مقليات','Fried'],['mk','مخبوزات','Bakery'],['as','عصيد','Asida'],['cq','زبون مقليات','Fried customer'],['ck','زبون مخبوزات','Bakery customer'],['sp','مستلزمات','Supplies']];
+const OSEC=[['mq','مقليات','Fried'],['mk','مخبوزات','Bakery'],['as','عصيد','Asida'],['cq','زبون مقليات','Fried customer'],['ck','زبون مخبوزات','Bakery customer'],['sp','أكياس وكراتين وأخرى','Bags, cartons & more']];
 const SECMAP={'مقليات':'mq','صوصات':'mq','بوكسات':'mq','ورق عنب وملفوف':'mq','مخبوزات':'mk','أطباق':'as','مشروبات':'sp'};
 const CUT={as:21};
 const hourNow=()=>new Date(Date.now()+3*3600e3).getUTCHours();
