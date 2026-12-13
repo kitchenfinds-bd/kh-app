@@ -87,8 +87,9 @@ const OID=()=>ODAY()+'_'+SHOP;
 async function lines(){const d=await get('orders',OID());const out={};Object.values((d&&d.items)||{}).forEach(v=>{if(!v.cust)out[v.n]=v});return out}
 async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/'+OID())||'null')||{shop:SHOP,items:{}};d.items=fn(d.items||{});localStorage.setItem('orders/'+OID(),JSON.stringify(d));return}
  const ref=DB.collection('orders').doc(OID());await DB.runTransaction(async t=>{const sn=await t.get(ref);const d=sn.exists?sn.data():{shop:SHOP,items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
-async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v'),L=await lines();
- if(OSEL=='cq'||OSEL=='ck')return cust();
+async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v');
+ if(OSEL=='cq'||OSEL=='ck'){CL=null;return cust()}
+ const L=await lines();
  const list=secList(OSEL);window._ol=list;window._L=L;const late=CUT[OSEL]&&(hourNow()>=CUT[OSEL]||hourNow()<6);
  const bar='<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>';
  const rows=list.map((o,i)=>{const l=L[o.n],mine=l&&l.dev===DEV,other=l&&!mine,u=unitOf(o),dis=(late||other)?'disabled':'';
@@ -99,15 +100,28 @@ async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(
 
 const CU=[['pcs','حبة','Piece'],['kg','كيلو','Kg'],['box','صندوق','Box'],['tray','صحن','Tray']];
 function osBar(){return '<div class="tabs" style="flex-wrap:wrap">'+OSEC.map(x=>`<button class="${x[0]==OSEL?'':'alt'}" style="padding:8px;font-size:16px" onclick="order('${x[0]}')">${T(x[1],x[2])}</button>`).join('')+'</div>'}
-async function cust(){const v=$('#v'),d=await get('orders',OID()),l=Object.entries((d&&d.items)||{}).filter(([k,x])=>x.cust&&x.sec2==(OSEL=='cq'?'mq':'mk')).sort((a,b)=>a[1].t-b[1].t);
+let CL=null,WQ=Promise.resolve();
+const rnd=x=>Math.round(x*100)/100;
+const cstep=u=>u=='kg'?0.5:1;
+const sameC=(x,e)=>x.cust&&x.sec2==e.sec2&&x.n==e.n&&x.u==e.u&&(x.note||'').trim().toLowerCase()==(e.note||'').trim().toLowerCase();
+function csave(fn){const st=$('#cst');if(st)st.textContent=T('جارٍ الحفظ…','Saving…');
+ WQ=WQ.then(()=>txo(fn)).then(()=>{const st=$('#cst');if(st)st.textContent=T('تم الحفظ ✔','Saved ✔')}).catch(()=>{CL=null;const st=$('#cst');if(st)st.innerHTML='<span style="color:#c0392b">'+T('لم يُحفظ، أعد المحاولة','Not saved, try again')+'</span>'})}
+async function cust(note){const v=$('#v');if(CL===null){const d=await get('orders',OID());CL={};Object.entries((d&&d.items)||{}).forEach(([k,x])=>{if(x.cust)CL[k]=x})}
+ const sec2=OSEL=='cq'?'mq':'mk',l=Object.entries(CL).filter(([k,x])=>x.sec2==sec2).sort((a,b)=>a[1].t-b[1].t);
  v.innerHTML=osBar()+'<h3>'+(OSEL=='cq'?T('طلب زبون - مقليات','Customer order - Fried'):T('طلب زبون - مخبوزات','Customer order - Bakery'))+'</h3><input class="pw" id="cn" list="cl" placeholder="'+T('الصنف','Item')+'"><datalist id="cl">'+IT.sale.concat(['ميني باخمري']).map(n=>'<option value="'+n+'">').join('')+'</datalist>'
- +'<div style="display:flex;gap:8px"><input class="pw" id="cq" inputmode="numeric" placeholder="'+T('الكمية','Qty')+'" style="flex:1"><select class="pw" id="cu" style="flex:1">'+CU.map(x=>`<option value="${x[0]}">${T(x[1],x[2])}</option>`).join('')+'</select></div>'
+ +'<div style="display:flex;gap:8px"><input class="pw" id="cq" inputmode="decimal" placeholder="'+T('الكمية','Qty')+'" style="flex:1"><select class="pw" id="cu" style="flex:1">'+CU.map(x=>`<option value="${x[0]}">${T(x[1],x[2])}</option>`).join('')+'</select></div>'
  +'<input class="pw" id="cnote" placeholder="'+T('اسم الزبون / ملاحظة','Customer name / note')+'">'
- +'<button style="width:100%" onclick="custAdd()">'+T('إضافة','Add')+'</button><div id="s"></div>'
- +l.map(([k,x])=>`<div class="row"><div class="n">${x.n} <b>${x.q}</b> ${T(...CU.find(c=>c[0]==x.u).slice(1))}<div class="c">${x.note||''} • ${x.by||''} ${hhmm(x.t)}</div></div><button class="alt" onclick="custDel('${k}')">✕</button></div>`).join('')}
-async function custAdd(){const n=$('#cn').value.trim(),q=+$('#cq').value;if(!n||!(q>0)){$('#s').innerHTML='<div class="msg">'+T('أدخل الصنف والكمية','Enter item and quantity')+'</div>';return}
- const k='c'+Date.now();await txo(it=>{it[k]={cust:true,n,q,u:$('#cu').value,sec2:OSEL=='cq'?'mq':'mk',note:$('#cnote').value.trim(),by:WHO(),t:Date.now()};return it});cust()}
-async function custDel(k){if(!confirm(T('حذف؟','Delete?')))return;await txo(it=>{delete it[k];return it});cust()}
+ +'<button id="cadd" style="width:100%" onclick="custAdd()">'+T('إضافة','Add')+'</button><div id="s">'+(note||'')+'</div><div class="c" id="cst"></div>'
+ +l.map(([k,x])=>`<div class="row"><div class="n">${x.n} <span class="c">${T(...CU.find(c=>c[0]==x.u).slice(1))}</span><div class="c">${x.note||''} • ${x.by||''} ${hhmm(x.t)}</div></div><div style="display:flex;align-items:center;gap:8px"><button class="alt" style="padding:6px 16px;font-size:26px" onclick="custQ('${k}',-1)">−</button><b style="font-size:26px;min-width:34px;text-align:center">${x.q}</b><button class="alt" style="padding:6px 16px;font-size:26px" onclick="custQ('${k}',1)">+</button><button class="alt" onclick="custDel('${k}')">✕</button></div></div>`).join('')}
+function custAdd(){const n=$('#cn').value.trim(),q=+$('#cq').value;if(!n||!(q>0)){$('#s').innerHTML='<div class="msg">'+T('أدخل الصنف والكمية','Enter item and quantity')+'</div>';return}
+ const e={cust:true,n,q,u:$('#cu').value,sec2:OSEL=='cq'?'mq':'mk',note:$('#cnote').value.trim(),by:WHO(),t:Date.now()},kk=Object.keys(CL).find(k=>sameC(CL[k],e));
+ let msg='';if(kk){CL[kk].q=rnd(CL[kk].q+q);msg='<div class="msg">'+T('هذا الصنف لنفس الزبون موجود، تمت زيادة الكمية إلى ','Same item for this customer already exists, quantity increased to ')+CL[kk].q+'</div>'}
+ else CL['c'+e.t]=e;
+ const key='c'+e.t;cust(msg);
+ csave(it=>{const k2=Object.keys(it).find(k=>sameC(it[k],e));if(k2)it[k2].q=rnd(it[k2].q+q);else it[key]=e;return it})}
+function custQ(k,d){const x=CL[k];if(!x)return;const st=d*cstep(x.u);x.q=rnd(x.q+st);if(x.q<=0)delete CL[k];cust();
+ csave(it=>{if(it[k]){it[k].q=rnd(it[k].q+st);if(it[k].q<=0)delete it[k]}return it})}
+function custDel(k){if(!confirm(T('حذف؟','Delete?')))return;delete CL[k];cust();csave(it=>{delete it[k];return it})}
 async function saveOrder(){const bad=[];
  const vals=[];for(let i=0;i<window._ol.length;i++){const el=$('#o'+i);if(el.disabled)continue;const o=window._ol[i],u=unitOf(o),pe=$('#p'+i);vals.push([o.n,el.value===''?0:+el.value,pe?(pe.value===''?0:+pe.value):0,u])}
  await txo(it=>{bad.length=0;for(const [n,q,q2,u] of vals){const k=KEY(n),cur=it[k];if(cur&&cur.dev!==DEV){bad.push(n);continue}
