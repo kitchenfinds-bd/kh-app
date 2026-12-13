@@ -106,22 +106,39 @@ const cstep=u=>u=='kg'?0.5:1;
 const sameC=(x,e)=>x.cust&&x.sec2==e.sec2&&x.n==e.n&&x.u==e.u&&(x.note||'').trim().toLowerCase()==(e.note||'').trim().toLowerCase();
 function csave(fn){const st=$('#cst');if(st)st.textContent=T('جارٍ الحفظ…','Saving…');
  WQ=WQ.then(()=>txo(fn)).then(()=>{const st=$('#cst');if(st)st.textContent=T('تم الحفظ ✔','Saved ✔')}).catch(()=>{CL=null;const st=$('#cst');if(st)st.innerHTML='<span style="color:#c0392b">'+T('لم يُحفظ، أعد المحاولة','Not saved, try again')+'</span>'})}
+let CUR='',CUNIT='pcs',UNDO=null;
+const nkey=x=>(x||'').trim().toLowerCase();
+function setU(u){CUNIT=u;const q=$('#cq').value,n=$('#cn').value;cust();$('#cq').value=q;$('#cn').value=n}
+function pickC(i){CUR=window._cc[i];const n=$('#cn').value,q=$('#cq').value;cust();$('#cn').value=n;$('#cq').value=q}
 async function cust(note){const v=$('#v');if(CL===null){const d=await get('orders',OID());CL={};Object.entries((d&&d.items)||{}).forEach(([k,x])=>{if(x.cust)CL[k]=x})}
- const sec2=OSEL=='cq'?'mq':'mk',l=Object.entries(CL).filter(([k,x])=>x.sec2==sec2).sort((a,b)=>a[1].t-b[1].t);
- v.innerHTML=osBar()+'<h3>'+(OSEL=='cq'?T('طلب زبون - مقليات','Customer order - Fried'):T('طلب زبون - مخبوزات','Customer order - Bakery'))+'</h3><input class="pw" id="cn" list="cl" placeholder="'+T('الصنف','Item')+'"><datalist id="cl">'+IT.sale.concat(['ميني باخمري']).map(n=>'<option value="'+n+'">').join('')+'</datalist>'
- +'<div style="display:flex;gap:8px"><input class="pw" id="cq" inputmode="decimal" placeholder="'+T('الكمية','Qty')+'" style="flex:1"><select class="pw" id="cu" style="flex:1">'+CU.map(x=>`<option value="${x[0]}">${T(x[1],x[2])}</option>`).join('')+'</select></div>'
- +'<input class="pw" id="cnote" placeholder="'+T('اسم الزبون / ملاحظة','Customer name / note')+'">'
+ const sec2=OSEL=='cq'?'mq':'mk',all=Object.entries(CL).filter(([k,x])=>x.sec2==sec2),G={};
+ all.forEach(([k,x])=>{const g=nkey(x.note);(G[g]=G[g]||{name:x.note||'',l:[],t:0}).l.push([k,x]);G[g].t=Math.max(G[g].t,x.t)});
+ const gs=Object.values(G).sort((a,b)=>b.t-a.t);window._cc=gs.map(g=>g.name);
+ const chips=gs.map((g,i)=>`<button class="alt" style="padding:6px 12px;font-size:15px" onclick="pickC(${i})">${g.name||'—'}</button>`).join(' ');
+ const btn=(a,b)=>`<button class="${CUNIT==a[0]?'':'alt'}" style="flex:1;padding:10px 4px;font-size:15px" onclick="setU('${a[0]}')">${T(a[1],a[2])}</button>`;
+ const qb=(k,d,t)=>`<button class="alt" style="padding:6px 16px;font-size:26px" onclick="custQ('${k}',${d})">${t}</button>`;
+ v.innerHTML=osBar()+'<h3>'+(OSEL=='cq'?T('طلب زبون - مقليات','Customer order - Fried'):T('طلب زبون - مخبوزات','Customer order - Bakery'))+'</h3>'
+ +'<input class="pw" id="cnote" placeholder="'+T('اسم الزبون أو رقم الجوال (مطلوب)','Customer name or mobile (required)')+'" value="'+CUR.replace(/"/g,'&quot;')+'">'
+ +(chips?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px">'+chips+'</div>':'')
+ +'<input class="pw" id="cn" list="cl" placeholder="'+T('الصنف','Item')+'"><datalist id="cl">'+IT.sale.concat(['ميني باخمري']).map(n=>'<option value="'+n+'">').join('')+'</datalist>'
+ +'<input class="pw" id="cq" inputmode="decimal" placeholder="'+T('الكمية','Qty')+'"><div style="display:flex;gap:6px;margin-bottom:10px">'+CU.map(x=>btn(x)).join('')+'</div>'
  +'<button id="cadd" style="width:100%" onclick="custAdd()">'+T('إضافة','Add')+'</button><div id="s">'+(note||'')+'</div><div class="c" id="cst"></div>'
- +l.map(([k,x])=>`<div class="row"><div class="n">${x.n} <span class="c">${T(...CU.find(c=>c[0]==x.u).slice(1))}</span><div class="c">${x.note||''} • ${x.by||''} ${hhmm(x.t)}</div></div><div style="display:flex;align-items:center;gap:8px"><button class="alt" style="padding:6px 16px;font-size:26px" onclick="custQ('${k}',-1)">−</button><b style="font-size:26px;min-width:34px;text-align:center">${x.q}</b><button class="alt" style="padding:6px 16px;font-size:26px" onclick="custQ('${k}',1)">+</button><button class="alt" onclick="custDel('${k}')">✕</button></div></div>`).join('')}
-function custAdd(){const n=$('#cn').value.trim(),q=+$('#cq').value;if(!n||!(q>0)){$('#s').innerHTML='<div class="msg">'+T('أدخل الصنف والكمية','Enter item and quantity')+'</div>';return}
- const e={cust:true,n,q,u:$('#cu').value,sec2:OSEL=='cq'?'mq':'mk',note:$('#cnote').value.trim(),by:WHO(),t:Date.now()},kk=Object.keys(CL).find(k=>sameC(CL[k],e));
+ +(UNDO?'<div class="msg" style="display:flex;justify-content:space-between;align-items:center"><span>'+T('تم الحذف','Deleted')+'</span><button style="padding:6px 14px" onclick="custUndo()">'+T('تراجع','Undo')+'</button></div>':'')
+ +gs.map(g=>`<div style="margin-top:12px;border:1px solid #e3d6c6;border-radius:12px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:8px 12px;background:#efe3d3"><b>${g.name||'—'}</b><span class="c">${g.l.length} ${T('أصناف','items')} • ${hhmm(g.t)}</span></div>`
+  +g.l.sort((a,b)=>a[1].t-b[1].t).map(([k,x])=>`<div class="row" style="border:0;border-top:1px solid #efe3d3;border-radius:0"><div class="n">${x.n} <span class="c">${T(...CU.find(c=>c[0]==x.u).slice(1))}</span><div class="c">${x.by||''}</div></div><div style="display:flex;align-items:center;gap:8px">${qb(k,-1,'−')}<b style="font-size:26px;min-width:34px;text-align:center">${x.q}</b>${qb(k,1,'+')}<button class="alt" onclick="custDel('${k}')">✕</button></div></div>`).join('')+'</div>').join('')}
+function custAdd(){const note=$('#cnote').value.trim(),n=$('#cn').value.trim(),q=+$('#cq').value,E=m=>{$('#s').innerHTML='<div class="msg">'+m+'</div>'};
+ if(!note){E(T('اكتب اسم الزبون أو رقم الجوال','Enter customer name or mobile'));return}
+ if(/^[\d\s+\-]+$/.test(note)){const dg=note.replace(/\D/g,'');if(dg.length<9||dg.length>13){E(T('رقم الجوال غير صحيح','Mobile number looks wrong'));return}}
+ if(!n||!(q>0)){E(T('أدخل الصنف والكمية','Enter item and quantity'));return}
+ const e={cust:true,n,q,u:CUNIT,sec2:OSEL=='cq'?'mq':'mk',note,by:WHO(),t:Date.now()},kk=Object.keys(CL).find(k=>sameC(CL[k],e));CUR=note;UNDO=null;
  let msg='';if(kk){CL[kk].q=rnd(CL[kk].q+q);msg='<div class="msg">'+T('هذا الصنف لنفس الزبون موجود، تمت زيادة الكمية إلى ','Same item for this customer already exists, quantity increased to ')+CL[kk].q+'</div>'}
  else CL['c'+e.t]=e;
  const key='c'+e.t;cust(msg);
  csave(it=>{const k2=Object.keys(it).find(k=>sameC(it[k],e));if(k2)it[k2].q=rnd(it[k2].q+q);else it[key]=e;return it})}
-function custQ(k,d){const x=CL[k];if(!x)return;const st=d*cstep(x.u);x.q=rnd(x.q+st);if(x.q<=0)delete CL[k];cust();
+function custQ(k,d){const x=CL[k];if(!x)return;UNDO=null;const st=d*cstep(x.u);x.q=rnd(x.q+st);if(x.q<=0)delete CL[k];cust();
  csave(it=>{if(it[k]){it[k].q=rnd(it[k].q+st);if(it[k].q<=0)delete it[k]}return it})}
-function custDel(k){if(!confirm(T('حذف؟','Delete?')))return;delete CL[k];cust();csave(it=>{delete it[k];return it})}
+function custDel(k){UNDO=[k,CL[k]];delete CL[k];cust();csave(it=>{delete it[k];return it})}
+function custUndo(){if(!UNDO)return;const [k,x]=UNDO;UNDO=null;CL[k]=x;cust();csave(it=>{it[k]=x;return it})}
 async function saveOrder(){const bad=[];
  const vals=[];for(let i=0;i<window._ol.length;i++){const el=$('#o'+i);if(el.disabled)continue;const o=window._ol[i],u=unitOf(o),pe=$('#p'+i);vals.push([o.n,el.value===''?0:+el.value,pe?(pe.value===''?0:+pe.value):0,u])}
  await txo(it=>{bad.length=0;for(const [n,q,q2,u] of vals){const k=KEY(n),cur=it[k];if(cur&&cur.dev!==DEV){bad.push(n);continue}
