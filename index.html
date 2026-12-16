@@ -50,7 +50,7 @@ async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.a
 const RL={sup:['المشرف','Supervisor'],dep:['نائب','Deputy'],st:['موظف','Staff']},SF={m:['صباحي','Morning'],e:['مسائي','Evening'],off:['إجازة','Off']};
 async function team(){tab(4);const d=await get('staff',SHOP),l=(d&&d.people)||[],v=$('#v');
  if(!l.length){v.innerHTML='<div class="msg">'+T('لم تُسجَّل القائمة بعد','Team list not set yet')+'</div>';return}
- const g=(t,f)=>{const x=l.filter(f);return x.length?'<div class="sh2">'+t+' ('+x.length+')</div>'+x.map(p=>'<div class="row"><div class="n" style="font-size:20px">'+p.n+'</div>'+(p.tm?'<b>'+p.tm+'</b>':'')+'<span class="c">'+(p.role=='st'?'':T(...RL[p.role]))+'</span></div>').join(''):''};
+ const g=(t,f)=>{const x=l.filter(f);return x.length?'<div class="sh2">'+t+' ('+x.length+')</div>'+x.map(p=>'<div class="row"><div class="n" style="font-size:20px">'+p.n+'</div>'+((p.tm||p.to)?'<b dir="ltr">'+(p.tm||'')+(p.to?' – '+p.to:'')+'</b>':'')+'<span class="c">'+(p.role=='st'?'':T(...RL[p.role]))+'</span></div>').join(''):''};
  v.innerHTML=g(T('المشرف والنواب','Supervisor & deputies'),p=>p.role!='st')+g(T('الفريق','Team'),p=>p.role=='st')
  +'<button class="alt" style="width:100%;margin-top:10px" onclick="localStorage.removeItem(\'who\');main()">'+T('تغيير اسمي: ','Change my name: ')+WHO()+'</button>'}
 async function main(){if(!localStorage.getItem('who')){const d=demo?null:await get('staff',SHOP),l=((d&&d.people)||[]);
