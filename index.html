@@ -120,10 +120,10 @@ async function lines(){const d=await get('orders',OID());const out={};Object.val
 async function txo(fn){if(demo){const d=JSON.parse(localStorage.getItem('orders/'+OID())||'null')||{shop:SHOP,items:{}};d.items=fn(d.items||{});localStorage.setItem('orders/'+OID(),JSON.stringify(d));return}
  const ref=DB.collection('orders').doc(OID());await DB.runTransaction(async t=>{const sn=await t.get(ref);const d=sn.exists?sn.data():{shop:SHOP,items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
 async function ordBanner(){const m=minNow();if(m>=360||m<5)return '';
- if(CLOSED())return '<div class="msg" style="background:#fde2dc;font-weight:700">'+T('تم إغلاق الطلب (2:30). تواصل مع الإدارة.','Ordering is closed (2:30). Contact management.')+'</div>';
+ if(CLOSED())return '<div class="msg" style="background:#fde2dc;font-weight:700">'+T('تم إغلاق الطلب. تواصل مع الإدارة.','Ordering is closed. Contact management.')+'</div>';
  const d=await get('orders',OID());if(d&&Object.keys(d.items||{}).length)return '';
- if(m>=120&&!sessionStorage.getItem('vib')){sessionStorage.setItem('vib','1');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
- return '<div class="msg" style="background:#e8602c;color:#fff;font-weight:700;font-size:20px">'+T('لم يتم إرسال طلب الفرع! أرسل الطلب قبل 2:00 — الإغلاق 2:30','Branch order NOT sent! Send before 2:00 — closes 2:30')+'</div>'}
+ if(m>=60&&!sessionStorage.getItem('vib')){sessionStorage.setItem('vib','1');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
+ return '<div class="msg" style="background:#e8602c;color:#fff;font-weight:700;font-size:20px">'+T('لم يتم إرسال طلب الفرع!','Branch order NOT sent!')+'</div>'}
 async function order(sec){if(sec){OSEL=sec;localStorage.setItem('osec',sec)}tab(3);const v=$('#v');
  if(OSEL=='cq'||OSEL=='ck'){CL=null;return cust()}
  const L=await lines();
