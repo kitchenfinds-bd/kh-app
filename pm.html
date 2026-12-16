@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيت الخمير - الفريق</title><meta name="theme-color" content="#97533a">
+<style>
+:root{--cream:#f8ede2;--sand:#dcc1a3;--tan:#b39d7e;--brown:#97533a;--dark:#2b2420;--orange:#e8602c;--yellow:#f2b02e}
+body{font-family:system-ui,Arial;margin:0;background:var(--cream);color:var(--dark);font-size:18px}
+header{padding:12px 16px 6px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--sand)}
+header img{width:48px;height:48px;border-radius:50%}header .t{flex:1;font-size:20px;color:var(--brown);font-weight:600}
+main{padding:12px;max-width:640px;margin:auto}
+button{font-size:17px;padding:10px 14px;border:0;border-radius:12px;background:var(--brown);color:#fff}
+button.alt{background:var(--sand);color:var(--dark)}button.red{background:var(--orange)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:6px 0;flex-wrap:wrap}
+.row .n{flex:1;min-width:120px;font-weight:600}
+select,input{font-size:17px;padding:8px;border:1px solid var(--tan);border-radius:8px;background:var(--cream)}
+input.pw{width:100%;box-sizing:border-box}
+.sh{background:var(--yellow);font-weight:700;padding:6px 10px;border-radius:8px;margin:12px 0 4px}
+.msg{padding:10px;border-radius:10px;background:#fff3d1;margin:8px 0}.ok{background:#e8f0dc}.c{color:#8a7a68;font-size:13px;font-weight:400}
+h3{color:var(--brown)}
+</style></head><body dir="ltr">
+<header><img src="logo.png" alt=""><div class="t">Khamir House • Staff by shop</div></header><main id="app"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const P=new URLSearchParams(location.search);
+const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+let DB=null,AUTH=null,IT=null,SH=null,ST={},WHO='';
+if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth()}
+const $=s=>document.querySelector(s),app=$('#app');
+const authReady=()=>new Promise(r=>{const u=AUTH.onAuthStateChanged(x=>{u();r(x)})});
+const OK=['pm@kh-inv.app','imam@kh-inv.app'];
+const ROLE={sup:'Supervisor',dep:'Deputy',st:'Staff'},SHF={m:'Morning',e:'Evening',off:'Off'};
+async function get(s){if(demo)return JSON.parse(localStorage.getItem('staff/'+s)||'null');const d=await DB.collection('staff').doc(s).get();return d.exists?d.data():null}
+async function put(s,v){if(demo){localStorage.setItem('staff/'+s,JSON.stringify(v));return}await DB.collection('staff').doc(s).set(v)}
+const nowT=()=>Date.now();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).json();
+ if(demo){WHO='demo';return load()}
+ const K=P.get('k'),u=await authReady(),who=P.get('u')=='imam'?'imam@kh-inv.app':'pm@kh-inv.app';
+ if(K){try{await AUTH.signInWithEmailAndPassword(who,K);history.replaceState(null,'','pm.html');}catch(e){app.innerHTML='<div class="msg">Invalid link</div>';return}}
+ const c=AUTH.currentUser;if(!c||!OK.includes(c.email)){app.innerHTML='<div class="msg">Invalid link</div>';return}
+ WHO=c.email.startsWith('imam')?'Imam':'Production manager';load()}
+async function load(){app.innerHTML='<p>Loading…</p>';const sh=Object.keys(IT.shops);ST={};
+ await Promise.all(sh.map(async s=>{ST[s]=(await get(s))||{people:[],log:[]};ST[s].people=ST[s].people||[];ST[s].log=ST[s].log||[]}));
+ SH=SH||sh[0];show()}
+function opt(o,sel){return Object.entries(o).map(([k,v])=>`<option value="${k}" ${k==sel?'selected':''}>${v}</option>`).join('')}
+function show(){const d=ST[SH],sh=Object.keys(IT.shops);
+ let h='<div class="tabs">'+sh.map(s=>`<button class="${s==SH?'':'alt'}" onclick="SH='${s}';show()">${esc(IT.shops[s])}</button>`).join('')+'</div>';
+ const ns=d.people.filter(p=>p.role=='sup').length,nd=d.people.filter(p=>p.role=='dep').length;
+ if(ns!=1)h+='<div class="msg" style="background:#fde2dc">'+(ns?'More than one':'No')+' supervisor</div>';
+ if(nd>2)h+='<div class="msg" style="background:#fde2dc">More than 2 deputies</div>';
+ const grp=[['Supervisor / Deputies',p=>p.role!='st'],['Morning',p=>p.role=='st'&&p.sh=='m'],['Evening',p=>p.role=='st'&&p.sh=='e'],['Off',p=>p.role=='st'&&p.sh=='off']];
+ grp.forEach(([t,f])=>{const l=d.people.filter(f);h+=`<div class="sh">${t} (${l.length})</div>`+l.map(p=>`<div class="row"><div class="n">${esc(p.n)}</div>
+  <select onchange="chg('${p.id}','role',this.value)">${opt(ROLE,p.role)}</select><select onchange="chg('${p.id}','sh',this.value)">${opt(SHF,p.sh)}</select>
+  <select id="mv${p.id}"><option value="">Move to…</option>${sh.filter(s=>s!=SH).map(s=>`<option value="${s}">${esc(IT.shops[s])}</option>`).join('')}</select><button class="alt" onclick="mv('${p.id}')">Move</button><button class="red" onclick="del('${p.id}')">✕</button></div>`).join('')});
+ h+=`<div class="sh">Add person</div><div class="row"><input id="nn" placeholder="Name" style="flex:1"><select id="nr">${opt(ROLE,'st')}</select><select id="ns">${opt(SHF,'m')}</select><button onclick="add()">Add</button></div>`;
+ h+='<div class="sh">Change log</div>'+(d.log.length?d.log.slice().reverse().slice(0,25).map(x=>`<div class="c" style="font-size:15px;margin:4px 0">${new Date(x.t+3*3600e3).toISOString().slice(0,16).replace('T',' ')} • ${esc(x.by)} • ${esc(x.txt)}</div>`).join(''):'<div class="c">—</div>');
+ app.innerHTML=h}
+const L=(d,txt)=>{d.log.push({t:nowT(),by:WHO,txt});if(d.log.length>200)d.log=d.log.slice(-200)};
+async function save(s){await put(s,{people:ST[s].people,log:ST[s].log});}
+async function add(){const n=$('#nn').value.trim();if(!n)return;const d=ST[SH],r=$('#nr').value,sh=$('#ns').value;
+ if(r=='sup'&&d.people.some(p=>p.role=='sup')&&!confirm('There is already a supervisor. Add another?'))return;
+ d.people.push({id:Math.random().toString(36).slice(2,8),n,role:r,sh});L(d,'Added '+n+' ('+ROLE[r]+', '+SHF[sh]+')');await save(SH);show()}
+async function chg(id,k,v){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p)return;const old=k=='role'?ROLE[p.role]:SHF[p.sh];p[k]=v;L(d,p.n+': '+(k=='role'?'role':'shift')+' '+old+' → '+(k=='role'?ROLE[v]:SHF[v]));await save(SH);show()}
+async function del(id){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p||!confirm('Remove '+p.n+' from this shop?'))return;d.people=d.people.filter(x=>x.id!=id);L(d,'Removed '+p.n);await save(SH);show()}
+async function mv(id){const to=$('#mv'+id).value;if(!to)return;const a=ST[SH],b=ST[to],p=a.people.find(x=>x.id==id);if(!p)return;
+ a.people=a.people.filter(x=>x.id!=id);b.people.push({...p,role:'st'});L(a,p.n+' moved to '+IT.shops[to]);L(b,p.n+' arrived from '+IT.shops[SH]);await save(SH);await save(to);show()}
+boot()
+</script></body></html>

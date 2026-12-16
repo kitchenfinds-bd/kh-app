@@ -47,9 +47,18 @@ async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).js
  if(K){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',K);if(!/iPhone|iPad|iPod/.test(navigator.userAgent))history.replaceState(null,'','?shop='+SHOP);return main()}catch(e){app.innerHTML='<div class="msg">'+T('الرابط غير صالح، اطلب رابطاً جديداً','Link expired, ask for a new link')+'</div>';return}}
  app.innerHTML='<p>'+T('كلمة السر','Password')+'</p><input class="pw" id="pw" type="password"><button onclick="login()">دخول</button><div id="e"></div>'}
 async function login(){try{await AUTH.signInWithEmailAndPassword(SHOP+'@kh-inv.app',$('#pw').value);main()}catch(e){$('#e').innerHTML='<div class="msg">'+T('كلمة السر خطأ','Wrong password')+'</div>'}}
-async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','What is your name?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','Name')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','Continue')+'</button>';return}
- app.innerHTML='<div class="tabs"><button id="t1" onclick="recv()">'+T('الاستلام','Received')+'</button><button id="t3" class="alt" onclick="order()">'+T('الطلب','Order')+'</button><button id="t2" class="alt" onclick="count()">'+T('الجرد','Count')+'</button></div><div id="v"></div>';recv()}
-function tab(n){[1,2,3].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
+const RL={sup:['المشرف','Supervisor'],dep:['نائب','Deputy'],st:['موظف','Staff']},SF={m:['صباحي','Morning'],e:['مسائي','Evening'],off:['إجازة','Off']};
+async function team(){tab(4);const d=await get('staff',SHOP),l=(d&&d.people)||[],v=$('#v');
+ if(!l.length){v.innerHTML='<div class="msg">'+T('لم تُسجَّل القائمة بعد','Team list not set yet')+'</div>';return}
+ const g=(t,f)=>{const x=l.filter(f);return x.length?'<div class="msg" style="background:#f2b02e;font-weight:700">'+t+' ('+x.length+')</div>'+x.map(p=>'<div class="row"><div class="n">'+p.n+'</div><span class="c">'+T(...RL[p.role])+'</span></div>').join(''):''};
+ v.innerHTML=g(T('المشرف والنواب','Supervisor & deputies'),p=>p.role!='st')+g(T(...SF.m),p=>p.role=='st'&&p.sh=='m')+g(T(...SF.e),p=>p.role=='st'&&p.sh=='e')+g(T(...SF.off),p=>p.role=='st'&&p.sh=='off')
+ +'<button class="alt" style="width:100%;margin-top:10px" onclick="localStorage.removeItem(\'who\');main()">'+T('تغيير اسمي: ','Change my name: ')+WHO()+'</button>'}
+async function main(){if(!localStorage.getItem('who')){const d=demo?null:await get('staff',SHOP),l=((d&&d.people)||[]);
+  if(l.length){app.innerHTML='<h3>'+T('اختر اسمك','Pick your name')+'</h3>'+l.map(p=>'<button style="width:100%;margin:4px 0" onclick="pickWho(this.dataset.n)" data-n="'+p.n.replace(/"/g,'&quot;')+'">'+p.n+'</button>').join('')+'<hr><input class="pw" id="who" placeholder="'+T('اسم آخر','Other name')+'"><button class="alt" style="width:100%" onclick="setWho()">'+T('متابعة','Continue')+'</button>';return}
+  }
+ if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('ما اسمك؟','What is your name?')+'</h3><input class="pw" id="who" placeholder="'+T('الاسم','Name')+'"><button style="width:100%" onclick="setWho()">'+T('متابعة','Continue')+'</button>';return}
+ app.innerHTML='<div class="tabs"><button id="t1" onclick="recv()">'+T('الاستلام','Received')+'</button><button id="t3" class="alt" onclick="order()">'+T('الطلب','Order')+'</button><button id="t2" class="alt" onclick="count()">'+T('الجرد','Count')+'</button><button id="t4" class="alt" onclick="team()">'+T('الفريق','Team')+'</button></div><div id="v"></div>';recv()}
+function tab(n){[1,2,3,4].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
 const KEY=n=>encodeURIComponent(n).replace(/\./g,'%2E');
 const hhmm=t=>new Date(t+3*3600e3).toISOString().slice(11,16);
 const prevDay=()=>new Date(Date.now()+3*3600e3-24*3600e3).toISOString().slice(0,10);
@@ -182,6 +191,7 @@ async function lockMenu(){const c=lockCfg();app.innerHTML='<h3>'+T('القفل',
 async function setPin(){const v=$('#np').value;if(!/^\d{4,6}$/.test(v)){$('#e').innerHTML='<div class="msg">'+T('4-6 أرقام','4-6 digits')+'</div>';return}localStorage.setItem(LK,JSON.stringify({pin:await sha(v)}));sessionStorage.setItem('unl','1');lockMenu()}
 async function addFinger(){try{const cr=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'KH'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:SHOP,displayName:SHOP},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
  const c=lockCfg();c.cred=b64(cr.rawId);localStorage.setItem(LK,JSON.stringify(c));lockMenu()}catch(e){$('#e').innerHTML='<div class="msg">'+T('غير مدعوم على هذا الجهاز','Not possible on this phone')+'</div>'}}
+function pickWho(n){localStorage.setItem('who',n);main()}
 function setWho(){const v=$('#who').value.trim();if(!v)return;localStorage.setItem('who',v);main()}
 const WHO=()=>localStorage.getItem('who')||'';
 const DEV=(()=>{let d=localStorage.getItem('dev');if(!d){d=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('dev',d)}return d})();
