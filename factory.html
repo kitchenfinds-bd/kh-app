@@ -37,6 +37,10 @@ async function get(col,id){if(demo)return JSON.parse(localStorage.getItem(col+'/
 // read-modify-write in one transaction; fn gets the current items map and returns the new one (throws 'exists' etc.)
 async function tx(col,id,fn){if(demo){const d=JSON.parse(localStorage.getItem(col+'/'+id)||'null')||{items:{}};d.items=fn(d.items||{});localStorage.setItem(col+'/'+id,JSON.stringify(d));return}
  const ref=DB.collection(col).doc(id);await DB.runTransaction(async t=>{const s=await t.get(ref);const d=s.exists?s.data():{items:{}};d.items=fn(d.items||{});t.set(ref,d)})}
+async function putm(col,id,v){if(demo){const o=JSON.parse(localStorage.getItem(col+'/'+id)||'{}');const mg=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k]))a[k]=mg(a[k]||{},b[k]);else a[k]=b[k]}return a};localStorage.setItem(col+'/'+id,JSON.stringify(mg(o,v)));return}
+ await DB.collection(col).doc(id).set(v,{merge:true})}
+const prevDay=()=>new Date(Date.now()+3*3600e3-24*3600e3).toISOString().slice(0,10);
+const REASONS=[['kitchen_out','خلص من المطبخ','Finished in kitchen'],['no_raw','لا توجد مواد خام','No raw material'],['low_prod','إنتاج قليل','Low production'],['no_space','لا مكان في السيارة','No space in car'],['next_car','يذهب في السيارة التالية','Goes in next car'],['admin_cut','الإدارة خفّضت','Admin reduced'],['other','أخرى','Other']];
 let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
 const WHO=()=>localStorage.getItem('who')||'';
@@ -67,13 +71,23 @@ async function prod(){tab(1);const id=today(),d=(await get('prod',id))||{items:{
   FL.map((n,i)=>(IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,d.items[KEY(n)],'',d.items[KEY(n)]?'ok':'')).join('')}
 let SH=localStorage.getItem('fsh')||Object.keys(IT_SHOPS())[0];
 function IT_SHOPS(){return {safa:'الصفا',marwa:'المروة',makka:'مكة',nasim:'النسيم',rahili:'الرحيلي',mohamadia:'المحمدية',hamdania:'الحمدانية'}}
-async function send(sh){if(sh){SH=sh;localStorage.setItem('fsh',sh)}tab(2);const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},nd=(await get('need',id))||{items:{}};ACT={col:'fdispatch',id,list:FL,reload:send};
+async function ordMap(s){const od=await get('orders',prevDay()+'_'+s),m={};Object.values((od&&od.items)||{}).forEach(v=>{if(!v.cust&&v.q>0)m[KEY(v.n)]={n:v.n,q:v.q}});return m}
+async function send(sh){if(sh){SH=sh;localStorage.setItem('fsh',sh)}tab(2);const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},nd=(await get('need',id))||{items:{}},OM=await ordMap(SH);ACT={col:'fdispatch',id,list:FL,reload:send};
  const bar='<div class="tabs">'+Object.entries(IT.shops).map(([s,a])=>`<button class="chip ${s==SH?'':'alt'}" onclick="send('${s}')">${a}</button>`).join('')+'</div>';
  let lg='';$('#v').innerHTML=bar+'<div class="c">'+T('لكل فرع وصنف: مرة واحدة، ثم زيادة فقط','Per shop and item: enter once, then only "More"')+'</div>'+
   FL.map((n,i)=>{const k=KEY(n),e=d.items[k],need=nd.items[k],rc=(d.rcv||{})[k];
    const asked=need&&!need.out&&(!e||e.adds[e.adds.length-1].t<need.t);
-   const ex=(asked?`<div style="color:#c0392b;font-weight:600">${T('الفرع يطلب','Shop is asking')} (${need.by} ${hhmm(need.t)})</div>`:'')+(rc?`<div style="color:#c0392b">${T('لم يُستلم','Not received')}</div>`:'');
-   return (IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,e,ex,asked||rc?'red':(e?'ok':''))}).join('')}
+   const od=OM[k],ex=(od?`<div class="c" style="color:#2b2420">${T('طلب الفرع','Shop ordered')}: <b>${od.q}</b></div>`:'')+(asked?`<div style="color:#c0392b;font-weight:600">${T('الفرع يطلب','Shop is asking')} (${need.by} ${hhmm(need.t)})</div>`:'')+(rc?`<div style="color:#c0392b">${T('لم يُستلم','Not received')}</div>`:'');
+   return (IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):'')+rowHtml(i,n,e,ex,asked||rc?'red':(e?'ok':''))}).join('')+closeBox(d,OM)}
+function shortList(d,OM){return Object.entries(OM).filter(([k,o])=>((d.items&&d.items[k])?d.items[k].q:0)<o.q).map(([k,o])=>({k,n:o.n,o:o.q,s:(d.items&&d.items[k])?d.items[k].q:0}))}
+function closeBox(d,OM){if(d.closed){const sl=shortList(d,OM),w=d.why||{};return '<div class="msg ok" style="margin-top:14px">'+T('تم إنهاء إرسال هذا الفرع','Dispatch finished for this shop')+' ✔ '+d.closed.by+' '+hhmm(d.closed.t)+'</div>'+sl.map(x=>{const y=w[x.k];const r=y&&REASONS.find(z=>z[0]==y.r);return '<div class="row red"><div class="n">'+x.n+'<div class="c">'+T('طلب','Ordered')+' '+x.o+' • '+T('أُرسل','Sent')+' '+x.s+'</div></div><span>'+(r?T(r[1],r[2]):'')+(y&&y.note?' • '+y.note:'')+'</span></div>'}).join('')}
+ return '<button style="width:100%;margin-top:16px;background:var(--orange)" onclick="closeSend()">'+T('إنهاء إرسال هذا الفرع','Finish dispatch for this shop')+'</button><div id="cs"></div>'}
+async function closeSend(){const id=today()+'_'+SH,d=(await get('fdispatch',id))||{items:{}},OM=await ordMap(SH),sl=shortList(d,OM);
+ if(!sl.length){await putm('fdispatch',id,{closed:{by:WHO(),t:Date.now()}});return send()}
+ window._sl=sl;const opts=REASONS.map(r=>`<option value="${r[0]}">${T(r[1],r[2])}</option>`).join('');
+ $('#cs').innerHTML='<div class="msg">'+T('بعض الأصناف أقل من الطلب. اختر السبب لكل صنف.','Some items are less than ordered. Choose a reason for each.')+'</div>'+sl.map((x,i)=>`<div class="row red"><div class="n"><b>${x.n}</b><div class="c">${T('طلب','Ordered')} ${x.o} • ${T('أُرسل','Sent')} ${x.s}</div></div><select id="rs${i}" class="pw" style="margin:0"><option value="">${T('اختر السبب','Choose reason')}</option>${opts}</select><input id="rn${i}" class="pw" style="margin:0;width:100%" placeholder="${T('ملاحظة (إن لزم)','Note (optional)')}"></div>`).join('')+'<button style="width:100%;margin-top:8px" onclick="confirmClose()">'+T('تأكيد وإنهاء','Confirm and finish')+'</button>'}
+async function confirmClose(){const sl=window._sl,why={};for(let i=0;i<sl.length;i++){const r=$('#rs'+i).value,n=$('#rn'+i).value.trim();if(!r){$('#rs'+i).focus();alert(T('اختر السبب لكل صنف','Choose a reason for every item'));return}if(r=='other'&&!n){$('#rn'+i).focus();alert(T('اكتب ملاحظة لسبب "أخرى"','Write a note for "Other"'));return}why[sl[i].k]={r,note:n,by:WHO(),t:Date.now()}}
+ await putm('fdispatch',today()+'_'+SH,{why,closed:{by:WHO(),t:Date.now()}});send()}
 async function needs(){tab(3);const v=$('#v');v.innerHTML='...';const out=[];
  for(const [s,a] of Object.entries(IT.shops)){const id=today()+'_'+s,nd=await get('need',id),fd=await get('fdispatch',id);
   Object.entries((nd&&nd.items)||{}).forEach(([k,x])=>{const e=fd&&fd.items&&fd.items[k];const sent=e&&e.adds[e.adds.length-1].t>=x.t;out.push({s,a,k,x,sent})})}

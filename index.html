@@ -32,7 +32,7 @@ const demo=!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
 if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth();}
 async function get(col,id){if(demo){return JSON.parse(localStorage.getItem(col+'/'+id)||'null')}
  const d=await DB.collection(col).doc(id).get();return d.exists?d.data():null}
-async function put(col,id,v){if(demo){localStorage.setItem(col+'/'+id,JSON.stringify(v));return}
+async function put(col,id,v){if(demo){const o=JSON.parse(localStorage.getItem(col+'/'+id)||'{}');const mg=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k]))a[k]=mg(a[k]||{},b[k]);else a[k]=b[k]}return a};localStorage.setItem(col+'/'+id,JSON.stringify(mg(o,v)));return}
  await DB.collection(col).doc(id).set(v,{merge:true})}
 let LANG=localStorage.getItem('lang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;const $=s=>document.querySelector(s),app=$('#app');
 function setLang(l){LANG=l;localStorage.setItem('lang',l);location.reload()}
@@ -52,21 +52,42 @@ async function main(){if(!localStorage.getItem('who')){app.innerHTML='<h3>'+T('�
 function tab(n){[1,2,3].forEach(i=>$('#t'+i).className=n==i?'':'alt')}
 const KEY=n=>encodeURIComponent(n).replace(/\./g,'%2E');
 const hhmm=t=>new Date(t+3*3600e3).toISOString().slice(11,16);
-async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id),f=await get('fdispatch',id);const v=$('#v');let h='';
- const fi=Object.values((f&&f.items)||{});
- if(fi.length){const rc=f.rcv||{};h+='<h3>'+T('من المصنع','From factory')+'</h3>'+fi.map(e=>{const k=KEY(e.n);return `<div class="row ${rc[k]?'red':''}"><div class="n">${e.n}<div class="c">${e.adds.map(a=>a.q+' '+hhmm(a.t)).join(' + ')}</div></div><b>${e.q}</b><button class="alt" onclick="markF('${k}')">${rc[k]?'لم يصل ✔':'لم يصل'}</button></div>`}).join('')}
- if(d&&d.items&&Object.keys(d.items).length){const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
-  h+='<h3>'+T('أكياس وكراتين وأخرى','Bags, cartons & more')+'</h3>'+Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')+
-  `<button style="width:100%;margin-top:10px" onclick="gotit()">${d.received?'تم الاستلام ✔':T('استلمت','Received')}</button>`}
- if(!h)h='<div class="msg">'+T('لا يوجد شحن اليوم','Nothing sent today')+'</div>';
+const prevDay=()=>new Date(Date.now()+3*3600e3-24*3600e3).toISOString().slice(0,10);
+const ISS=[['less','أقل من المطلوب','Less than expected'],['damaged','تالف','Damaged'],['wrong','صنف خطأ','Wrong item'],['extra','زيادة','Extra'],['not_arrived','لم يصل','Not arrived']];
+const RSN={kitchen_out:['خلص من المطبخ','Finished in kitchen'],no_raw:['لا توجد مواد خام','No raw material'],low_prod:['إنتاج قليل','Low production'],no_space:['لا مكان في السيارة','No space in car'],next_car:['يذهب في السيارة التالية','Goes in next car'],admin_cut:['الإدارة خفّضت','Admin reduced'],other:['أخرى','Other']};
+let FI=[];
+async function recv(){tab(1);const id=today()+'_'+SHOP,d=await get('dispatch',id),f=await get('fdispatch',id)||{};const v=$('#v');let h='';
+ const od=await get('orders',prevDay()+'_'+SHOP),OM={};Object.values((od&&od.items)||{}).forEach(x=>{if(!x.cust&&x.q>0)OM[KEY(x.n)]={n:x.n,q:x.q}});
+ const fi=Object.values(f.items||{}),iss=f.rcvIssues||{},why=f.why||{},rc=f.rcv||{};FI=[];
+ const nIss=Object.keys(iss).length,hasSup=d&&d.items&&Object.keys(d.items).length;
+ if(fi.length||hasSup){const all=f.rcvAll||(hasSup&&d.received&&!fi.length);
+  h+=all?(nIss?'<div class="msg" style="background:#fff0b3">'+T('تم الاستلام مع ملاحظات','Received with issues')+' ('+nIss+')'+(f.rcvAll?' • '+f.rcvAll.by+' '+hhmm(f.rcvAll.t):'')+'</div>':'<div class="msg" style="background:#e1f0d2">'+T('تم استلام الكل','All received')+' ✔'+(f.rcvAll?' • '+f.rcvAll.by+' '+hhmm(f.rcvAll.t):'')+'</div>'):
+  (nIss?'<div class="msg" style="background:#fff0b3">'+T('توجد ملاحظات، ولم يُؤكَّد الاستلام بعد','Issues noted, receive not confirmed yet')+'</div>':'<div class="msg">'+T('لم يتم الاستلام بعد','Not received yet')+'</div>')}
+ if(fi.length){h+='<h3>'+T('من المصنع','From factory')+'</h3>'+fi.map(e=>{const k=KEY(e.n),o=OM[k],i=FI.push([k,e.n])-1,is=iss[k],ty=is&&ISS.find(z=>z[0]==is.type),rs=why[k]&&RSN[why[k].r];const short=o&&e.q<o.q;
+   return `<div class="row ${is?'red':''}"><div class="n">${e.n}<div class="c">${e.adds.map(a=>a.q+' '+hhmm(a.t)).join(' + ')}</div>${o?'<div class="c" style="color:#2b2420">'+T('طلبت','Ordered')+' '+o.q+' • '+T('أُرسل','Sent')+' '+e.q+'</div>':''}${short&&rs?'<div style="color:#c0392b;font-weight:600">'+T('السبب','Reason')+': '+T(rs[0],rs[1])+(why[k].note?' • '+why[k].note:'')+'</div>':''}${is?'<div style="color:#c0392b;font-weight:600">'+T(ty[1],ty[2])+(is.qty?' • '+is.qty:'')+(is.note?' • '+is.note:'')+(is.photo?' 📷':'')+'</div>':''}</div><b>${e.q}</b><button class="alt" onclick="openIss(${i})">${is?T('تعديل','Edit'):T('مشكلة','Issue')}</button></div>`}).join('');
+  if(f.closed)Object.entries(OM).forEach(([k,o])=>{if(f.items&&f.items[k])return;const rs=why[k]&&RSN[why[k].r];h+=`<div class="row red"><div class="n">${o.n}<div class="c">${T('طلبت','Ordered')} ${o.q} • ${T('أُرسل','Sent')} 0</div>${rs?'<div style="color:#c0392b;font-weight:600">'+T('السبب','Reason')+': '+T(rs[0],rs[1])+(why[k].note?' • '+why[k].note:'')+'</div>':''}</div><b>0</b></div>`})}
+ h+='<div id="iss"></div>';
+ if(hasSup){const nr=d.notReceived||[];const nm=c=>(IT.supplies.find(x=>x.code==c)||{name:c}).name;
+  h+='<h3>'+T('أكياس وكراتين وأخرى','Bags, cartons & more')+'</h3>'+Object.entries(d.items).map(([c,q])=>`<div class="row ${nr.includes(c)?'red':''}"><div class="n">${nm(c)}<div class="c">${c}</div></div><b>${q}</b><button class="alt" onclick="mark('${c}')">${nr.includes(c)?'لم يصل ✔':'لم يصل'}</button></div>`).join('')}
+ if((fi.length||hasSup)&&!f.rcvAll)h+=`<button style="width:100%;margin-top:10px" onclick="allRecv()">${T('استلمت الكل','All received')}</button>`;
+ if(!fi.length&&!hasSup)h='<div class="msg">'+T('لا يوجد شحن اليوم','Nothing sent today')+'</div>';
  const nd=await get('need',id),ni=Object.values((nd&&nd.items)||{});
  h+='<h3 style="margin-top:18px">'+T('نفد الصنف؟ نحتاج مرة أخرى','Out of stock? Need again')+'</h3><select id="nsel" class="pw">'+IT.sale.filter(n=>['مقليات','صوصات'].includes(IT.groups[n])).map(n=>`<option>${n}</option>`).join('')+'</select><button style="width:100%;background:var(--orange)" onclick="needAgain()">'+T('نحتاج مرة أخرى','Need again')+'</button>'+
   ni.map(x=>`<div class="row ${x.out?'':'red'}"><div class="n">${x.n}<div class="c">${x.by} ${hhmm(x.t)}</div></div><span>${x.out?T('لا يوجد','None'):T('تم الطلب','Requested')}</span></div>`).join('');
  v.innerHTML=h}
+function openIss(i){const k=FI[i][0],n=FI[i][1];const o=ISS.map(x=>`<option value="${x[0]}">${T(x[1],x[2])}</option>`).join('');
+ $('#iss').innerHTML=`<div class="msg" style="border:2px solid var(--orange)"><b>${n}</b><select id="it" class="pw">${o}</select><input id="iq" class="pw" inputmode="numeric" placeholder="${T('الكمية (اختياري)','Quantity (optional)')}"><textarea id="in" class="pw" rows="2" placeholder="${T('ملاحظة (بأي لغة)','Note (any language)')}"></textarea><input id="ip" type="file" accept="image/*" capture="environment" style="margin:6px 0;width:100%"><div style="display:flex;gap:8px"><button style="flex:1" onclick="saveIss(${i})">${T('حفظ','Save')}</button><button class="alt" style="flex:1" onclick="document.getElementById('iss').innerHTML=''">${T('إلغاء','Cancel')}</button></div><div id="ie"></div></div>`;$('#iss').scrollIntoView()}
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=640,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.6))};im.onerror=()=>res(null);im.src=r.result};r.onerror=()=>res(null);r.readAsDataURL(file)})}
+async function saveIss(i){const k=FI[i][0],id=today()+'_'+SHOP,ty=$('#it').value,q=$('#iq').value.trim(),note=$('#in').value.trim(),fl=$('#ip').files[0];
+ $('#ie').textContent=T('جارٍ الحفظ…','Saving…');
+ try{let p=null;if(fl)p=await shrink(fl);const o={type:ty,note,by:WHO(),t:Date.now(),photo:!!p};if(q!=='')o.qty=+q;
+  await put('fdispatch',id,{rcvIssues:{[k]:o},rcv:{[k]:ty=='not_arrived'}});
+  if(p)await put('rphotos',id,{shop:SHOP,photos:{[k]:p}});recv()}catch(e){$('#ie').innerHTML='<span style="color:#c0392b">'+T('لم يُحفظ، أعد المحاولة','Not saved, try again')+'</span>'}}
+async function allRecv(){const id=today()+'_'+SHOP,d=await get('dispatch',id),f=await get('fdispatch',id);
+ try{if(f&&f.items&&Object.keys(f.items).length)await put('fdispatch',id,{rcvAll:{by:WHO(),t:Date.now()}});
+  if(d&&d.items&&Object.keys(d.items).length)await put('dispatch',id,{received:true,receivedAt:Date.now(),receivedBy:WHO()})}catch(e){alert(T('لم يُحفظ، أعد المحاولة','Not saved, try again'))}recv()}
 async function needAgain(){const n=$('#nsel').value;await put('need',today()+'_'+SHOP,{shop:SHOP,items:{[KEY(n)]:{n,by:WHO(),t:Date.now()}}});recv()}
-async function markF(k){const id=today()+'_'+SHOP,f=await get('fdispatch',id),rc=Object.assign({},f&&f.rcv);rc[k]=!rc[k];await put('fdispatch',id,{rcv:rc});recv()}
 async function mark(c){const id=today()+'_'+SHOP,d=await get('dispatch',id);let nr=d.notReceived||[];nr=nr.includes(c)?nr.filter(x=>x!=c):nr.concat(c);await put('dispatch',id,{notReceived:nr});recv()}
-async function gotit(){await put('dispatch',today()+'_'+SHOP,{received:true,receivedAt:Date.now(),receivedBy:WHO()});recv()}
 async function count(){tab(2);const id=today()+'_'+SHOP,d=(await get('counts',id))||{counts:{},waste:{}};const v=$('#v');
  let lg='';const rows=IT.sale.map((n,i)=>`${IT.groups[n]!==lg?(lg=IT.groups[n],'<h3 style="margin:14px 0 2px">'+lg+'</h3>'):''}<div class="row"><div class="n">${n}</div><input inputmode="numeric" id="c${i}" value="${d.counts[n]??''}" placeholder="جرد"><input inputmode="numeric" id="w${i}" value="${d.waste[n]??''}" placeholder="تالف" style="background:#fff4e0"></div>`).join('');
  v.innerHTML='<div class="c">'+T('الأول: الجرد • الثاني: التالف','First: count • Second: waste')+'</div>'+rows+'<textarea id="note" style="width:100%;margin-top:8px" rows="2" placeholder="ملاحظة (اختياري)">'+(d.note||'')+'</textarea><button style="width:100%;margin-top:10px" onclick="save()">'+T('إرسال','Submit')+'</button><div id="s"></div>'}
