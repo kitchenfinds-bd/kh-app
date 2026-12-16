@@ -90,6 +90,7 @@ function recvView(){const sh=Object.keys(IT.shops);let h='<h3>الاستلام �
 function alertsView(){const sh=Object.keys(IT.shops);let h='<h3>تنبيهات • '+D+'</h3>',n=0;
  sh.forEach(s=>{const d=DATA[s];const nr=[];Object.entries(d.fd).forEach(([k,e])=>{if(d.rcv[k])nr.push(e.n+' (المصنع)')});(d.ds.notReceived||[]).forEach(c=>{const it=IT.supplies.find(x=>x.code==c);nr.push((it?it.name:c)+' (مستلزمات)')});
   const nd=Object.values(d.nd).filter(x=>!x.out).map(x=>x.n+' — '+(x.by||''));
+  const _m=(()=>{const q=new Date(Date.now()+3*3600e3);return q.getUTCHours()*60+q.getUTCMinutes()})();if(D==new Date(Date.now()-3*3600e3).toISOString().slice(0,10)&&_m>=5&&_m<360&&!Object.keys(d.o||{}).length){n++;h+='<div class="msg red"><b>'+sname(s)+'</b> — لم يرسل الطلب ('+(_m>=150?'closed 2:30':'due before 2:00')+')</div>'}
   const st=recvState(s);if(st[0]=='red'||st[0]=='yel'){n++;h+='<div class="msg red"><b>'+sname(s)+'</b> — '+st[1]+'</div>'}
  if(nr.length){n++;h+='<div class="sh">'+sname(s)+' • لم يصل</div>'+nr.map(x=>'<div class="msg red">'+x+'</div>').join('')}
   if(nd.length){n++;h+='<div class="sh">'+sname(s)+' • يحتاج مرة أخرى</div>'+nd.map(x=>'<div class="msg red">'+x+'</div>').join('')}});
