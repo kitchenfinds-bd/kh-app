@@ -18,7 +18,8 @@
   });
   localStorage.setItem('staff/safa',JSON.stringify({people:[{id:'a',n:'ريان',role:'sup',tm:'',to:''},{id:'b',n:'علي',role:'st',tm:'10:30',to:'22:30'}],log:[]}));
   location.reload()}
- window.__demoReset=function(){wipe();location.reload()};window.__demoSeed=seed;
+ window.__demoReset=function(){wipe();localStorage.removeItem('khdemo_seeded');seed()};window.__demoSeed=seed;
+ if(!localStorage.getItem('khdemo_seeded')){localStorage.setItem('khdemo_seeded','1');wipe();seed()}
  document.addEventListener('DOMContentLoaded',function(){
   var b=document.createElement('div');b.dir='ltr';b.style.cssText='position:sticky;top:0;z-index:99;background:#e8602c;color:#fff;font:600 14px system-ui;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
   b.innerHTML='<span style="flex:1">DEMO — nothing is saved to the real system</span><button style="font-size:13px;padding:4px 8px;border:0;border-radius:8px" onclick="__demoSeed()">Sample data</button><button style="font-size:13px;padding:4px 8px;border:0;border-radius:8px" onclick="__demoReset()">Reset</button><button style="font-size:13px;padding:4px 8px;border:0;border-radius:8px" onclick="localStorage.removeItem(\'khdemo\');location.href=location.pathname+location.search.replace(/[?&]demo=1/,\'\')">Exit</button>';
