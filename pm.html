@@ -52,21 +52,21 @@ function show(){const d=ST[SH],sh=Object.keys(IT.shops);
  const ns=d.people.filter(p=>p.role=='sup').length,nd=d.people.filter(p=>p.role=='dep').length;
  if(ns!=1)h+='<div class="msg" style="background:#fde2dc">'+(ns?'More than one':'No')+' supervisor</div>';
  if(nd>2)h+='<div class="msg" style="background:#fde2dc">More than 2 deputies</div>';
- const grp=[['Supervisor / Deputies',p=>p.role!='st'],['Morning',p=>p.role=='st'&&p.sh=='m'],['Evening',p=>p.role=='st'&&p.sh=='e'],['Off',p=>p.role=='st'&&p.sh=='off']];
+ const grp=[['Supervisor / Deputies',p=>p.role!='st'],['Staff',p=>p.role=='st']];
  grp.forEach(([t,f])=>{const l=d.people.filter(f);h+=`<div class="sh">${t} (${l.length})</div>`+l.map(p=>`<div class="row"><div class="n">${esc(p.n)}<div class="c">${p.ph?esc(p.ph):''} <a href="#" onclick="ph('${p.id}');return false">✎ phone</a>${p.ph?` <a href="${wa(p.ph)}" target="_blank" style="text-decoration:none;font-size:22px">🟢</a>`:''}</div></div>
-  <select onchange="chg('${p.id}','role',this.value)">${opt(ROLE,p.role)}</select><select onchange="chg('${p.id}','sh',this.value)">${opt(SHF,p.sh)}</select>
+  <select onchange="chg('${p.id}','role',this.value)">${opt(ROLE,p.role)}</select><label class="c">Duty time <input type="time" value="${p.tm||''}" onchange="chg('${p.id}','tm',this.value)"></label>
   <select id="mv${p.id}"><option value="">Move to…</option>${sh.filter(s=>s!=SH).map(s=>`<option value="${s}">${esc(IT.shops[s])}</option>`).join('')}</select><button class="alt" onclick="mv('${p.id}')">Move</button><button class="red" onclick="del('${p.id}')">✕</button></div>`).join('')});
- h+=`<div class="sh">Add person</div><div class="row"><input id="nn" placeholder="Name" style="flex:1"><input id="np" placeholder="Phone 05xxxxxxxx" inputmode="tel" style="width:150px"><select id="nr">${opt(ROLE,'st')}</select><select id="ns">${opt(SHF,'m')}</select><button onclick="add()">Add</button></div>`;
+ h+=`<div class="sh">Add person</div><div class="row"><input id="nn" placeholder="Name" style="flex:1"><input id="np" placeholder="Phone 05xxxxxxxx" inputmode="tel" style="width:150px"><select id="nr">${opt(ROLE,'st')}</select><input id="ns" type="time" value="12:00"><button onclick="add()">Add</button></div>`;
  h+='<div class="sh">Change log</div>'+(d.log.length?d.log.slice().reverse().slice(0,25).map(x=>`<div class="c" style="font-size:15px;margin:4px 0">${new Date(x.t+3*3600e3).toISOString().slice(0,16).replace('T',' ')} • ${esc(x.by)} • ${esc(x.txt)}</div>`).join(''):'<div class="c">—</div>');
  app.innerHTML=h}
 const L=(d,txt)=>{d.log.push({t:nowT(),by:WHO,txt});if(d.log.length>200)d.log=d.log.slice(-200)};
 async function save(s){await put(s,{people:ST[s].people,log:ST[s].log});}
 async function add(){const n=$('#nn').value.trim();if(!n)return;const d=ST[SH],r=$('#nr').value,sh=$('#ns').value;
  if(r=='sup'&&d.people.some(p=>p.role=='sup')&&!confirm('There is already a supervisor. Add another?'))return;
- d.people.push({id:Math.random().toString(36).slice(2,8),n,role:r,sh,ph:$('#np').value.trim()});L(d,'Added '+n+' ('+ROLE[r]+', '+SHF[sh]+')');await save(SH);show()}
+ d.people.push({id:Math.random().toString(36).slice(2,8),n,role:r,tm:sh,ph:$('#np').value.trim()});L(d,'Added '+n+' ('+ROLE[r]+', '+(sh||'no time')+')');await save(SH);show()}
 const wa=n=>{let d=String(n).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0'))d='966'+d.slice(1);else if(d.length==9)d='966'+d;return 'https://wa.me/'+d};
 async function ph(id){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p)return;const v=prompt('Phone for '+p.n,p.ph||'');if(v===null)return;p.ph=v.trim();L(d,p.n+': phone updated');await save(SH);show()}
-async function chg(id,k,v){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p)return;const old=k=='role'?ROLE[p.role]:SHF[p.sh];p[k]=v;L(d,p.n+': '+(k=='role'?'role':'shift')+' '+old+' → '+(k=='role'?ROLE[v]:SHF[v]));await save(SH);show()}
+async function chg(id,k,v){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p)return;const old=k=='role'?ROLE[p.role]:(p.tm||'-');p[k]=v;L(d,p.n+': '+(k=='role'?'role':'duty time')+' '+old+' → '+(k=='role'?ROLE[v]:v));await save(SH);show()}
 async function del(id){const d=ST[SH],p=d.people.find(x=>x.id==id);if(!p||!confirm('Remove '+p.n+' from this shop?'))return;d.people=d.people.filter(x=>x.id!=id);L(d,'Removed '+p.n);await save(SH);show()}
 async function mv(id){const to=$('#mv'+id).value;if(!to)return;const a=ST[SH],b=ST[to],p=a.people.find(x=>x.id==id);if(!p)return;
  a.people=a.people.filter(x=>x.id!=id);b.people.push({...p,role:'st'});L(a,p.n+' moved to '+IT.shops[to]);L(b,p.n+' arrived from '+IT.shops[SH]);await save(SH);await save(to);show()}
