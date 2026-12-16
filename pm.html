@@ -41,7 +41,7 @@ async function boot(){IT=await (await fetch('items.json',{cache:'no-store'})).js
  const K=P.get('k'),u=await authReady(),who=P.get('u')=='imam'?'imam@kh-inv.app':'pm@kh-inv.app';
  if(K){try{await AUTH.signInWithEmailAndPassword(who,K);history.replaceState(null,'','pm.html');}catch(e){app.innerHTML='<div class="msg">Invalid link</div>';return}}
  const c=AUTH.currentUser;if(!c||!OK.includes(c.email)){app.innerHTML='<h3>Password</h3><input class="pw" id="pw" type="password" onkeydown="if(event.key==\'Enter\')login()"><button style="width:100%" onclick="login()">Enter</button><div id="e"></div>';return}
- WHO=c.email.startsWith('imam')?'Imam':'Production manager';load()}
+ WHO=c.email.startsWith('imam')?'Imam':'Wajid Ali Khan';load()}
 async function login(){try{await AUTH.signInWithEmailAndPassword('pm@kh-inv.app',$('#pw').value);location.href='pm.html'}catch(e){$('#e').innerHTML='<div class="msg">Wrong password</div>'}}
 async function load(){app.innerHTML='<p>Loading…</p>';const sh=Object.keys(IT.shops);ST={};
  await Promise.all(sh.map(async s=>{ST[s]=(await get(s))||{people:[],log:[]};ST[s].people=ST[s].people||[];ST[s].log=ST[s].log||[]}));
