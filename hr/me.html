@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيت الخمير</title><meta name="theme-color" content="#97533a"><meta name="robots" content="noindex">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%D8%A8%D9%8A%D8%AA%20%D8%A7%D9%84%D8%AE%D9%85%D9%8A%D8%B1%22%2C%22short_name%22%3A%22KH%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%2C%22background_color%22%3A%22%23f8ede2%22%2C%22theme_color%22%3A%22%2397533a%22%7D">
+<style>
+:root{--cream:#f8ede2;--sand:#dcc1a3;--tan:#b39d7e;--brown:#97533a;--dark:#2b2420;--orange:#e8602c;--yellow:#f2b02e;--green:#2e7d32}
+*{box-sizing:border-box}body{font-family:system-ui,Arial;margin:0;background:var(--cream);color:var(--dark);font-size:18px}
+header{padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--sand)}header img{width:44px;height:44px;border-radius:50%}header .t{flex:1;color:var(--brown);font-weight:700}
+main{padding:12px;max-width:640px;margin:auto}button{font-size:17px;padding:10px 14px;border:0;border-radius:12px;background:var(--brown);color:#fff}button.alt{background:var(--sand);color:var(--dark)}button.sm{font-size:14px;padding:6px 10px}
+.box{background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:8px 0}.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0e4d6;flex-wrap:wrap}.row:last-child{border:0}.n{flex:1;min-width:100px}.c{color:#8a7a68;font-size:14px}
+.sh{background:var(--yellow);font-weight:700;padding:6px 12px;border-radius:10px;margin:14px 0 4px}.badge{display:inline-block;border-radius:10px;padding:2px 9px;font-size:14px;font-weight:700;color:#fff}.b-r{background:var(--orange)}.b-y{background:#c98a00}.b-g{background:var(--green)}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:8px 4px;font-size:15px}input,select,textarea{font-size:17px;padding:9px;border:1px solid var(--tan);border-radius:8px;width:100%;margin:4px 0}.msg{padding:12px;border-radius:12px;background:#fff3d1;margin:8px 0}.big{font-size:22px;font-weight:700;color:var(--brown)}
+</style></head><body>
+<header><img src="logo.png" alt=""><div class="t" id="hn">بيت الخمير</div><button class="alt sm" onclick="LANG=LANG=='ar'?'en':LANG=='en'?'mix':'ar';localStorage.setItem('melang',LANG);document.documentElement.dir=LANG=='en'?'ltr':'rtl';draw()">🌐</button></header>
+<main id="app"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const P=new URLSearchParams(location.search);let K=P.get('k')||localStorage.getItem('mek')||'';if(P.get('k'))localStorage.setItem('mek',P.get('k'));
+const demo=P.get('demo')==='1'||!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+let DB=null;if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore()}
+let LANG=localStorage.getItem('melang')||'mix',S=null,TAB='h';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;
+const $=q=>document.querySelector(q),app=$('#app');const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+const DN=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],DE=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dn=d=>{const k=new Date(d+'T00:00:00Z').getUTCDay();return LANG=='en'?DE[k]:DN[k]};
+async function boot(){if(!K){return enter()}
+ try{if(demo){const m=JSON.parse(localStorage.getItem('hrdemo_me')||'{}');S=m[K]||null}else{const d=await DB.collection('hr_me').doc(K).get();S=d.exists?d.data():null}}catch(e){S=null}
+ if(!S){app.innerHTML='<div class="msg">'+T('الرابط غير صحيح أو لم يُفعَّل بعد. اطلب رابطاً جديداً من الموارد البشرية.','Link is invalid or not active yet. Ask HR for a new link.')+'</div><button class="alt" onclick="localStorage.removeItem(\'mek\');K=\'\';enter()">'+T('إدخال رمز','Enter code')+'</button>';return}
+ draw()}
+function enter(){app.innerHTML='<h3>'+T('أدخل رمزك','Enter your code')+'</h3><input id="kk" dir="ltr" placeholder="code"><button style="width:100%" onclick="K=$(\'#kk\').value.trim();localStorage.setItem(\'mek\',K);boot()">'+T('دخول','Enter')+'</button>'}
+function draw(){if(!S)return;$('#hn').textContent=S.name;const tabs=[['h',T('اليوم','Today')],['a',T('الحضور','Attendance')],['l',T('الإجازات','Leave')],['c',T('تعميمات','News')+(S.ci.some(c=>!c.r)?' ●':'')],['d',T('مستندات','Docs')]];
+ let h='<div class="tabs">'+tabs.map(t=>`<button class="${TAB==t[0]?'':'alt'}" onclick="TAB='${t[0]}';draw()">${t[1]}</button>`).join('')+'</div>';
+ h+=TAB=='h'?home():TAB=='a'?att():TAB=='l'?leave():TAB=='c'?circ():docs();
+ h+='<div class="c" style="text-align:center;margin-top:14px">'+T('آخر تحديث','Updated')+': '+esc((S.upd||'').slice(0,16).replace('T',' '))+'</div>';app.innerHTML=h}
+function home(){const t=today();let h='<div class="box"><div class="big">'+esc(S.name)+'</div><div class="c">'+esc(S.br)+' • '+esc(S.dept)+' '+(S.job?'• '+esc(S.job):'')+'</div></div>';
+ const td=S.sc.find(x=>x.d==t);h+='<div class="box"><b>'+T('اليوم','Today')+'</b><div class="big">'+(td&&!td.off?td.s+' → '+td.e:T('لا يوجد دوام','No shift'))+'</div></div>';
+ h+='<div class="sh">'+T('الأيام القادمة','Coming days')+'</div><div class="box">'+S.sc.slice(1,8).map(x=>`<div class="row"><div class="n">${dn(x.d)} <span class="c">${x.d.slice(5)}</span></div><div>${x.off?'<span class="c">'+T('راحة','Off')+'</span>':x.s+' → '+x.e}</div></div>`).join('')+'</div>';
+ const al=S.docs.filter(d=>d.l<=15);if(al.length)h+='<div class="sh">'+T('تنبيه','Alert')+'</div>'+al.map(d=>`<div class="msg ${d.l<=7?'':''}">${esc(LANG=='en'&&d.en?d.en:d.n)}: ${d.l<0?T('منتهية','Expired'):d.l+' '+T('يوم','days')}</div>`).join('');return h}
+function att(){const r=S.att.slice().reverse().filter(x=>x.st!='on'||x.i);if(!r.length)return '<div class="msg">—</div>';
+ let lt=0,ab=0;r.forEach(x=>{lt+=x.l;if(x.st=='absent')ab++});
+ return '<div class="box"><b>'+T('آخر 35 يوماً','Last 35 days')+'</b><div class="c">'+T('غياب','Absent')+': '+ab+' • '+T('تأخير','Late')+': '+lt+' '+T('د','min')+'</div></div><div class="box">'+r.map(x=>`<div class="row"><div class="n">${dn(x.d)} <span class="c">${x.d.slice(5)}</span><div class="c">${x.s}-${x.e}</div></div><div>${x.i||'—'} → ${x.o||'—'}</div>${x.st=='absent'?'<span class="badge b-r">'+T('غياب','Absent')+'</span>':x.st=='leave'?'<span class="badge b-g">'+T('إجازة','Leave')+'</span>':(x.st=='noin'||x.st=='noout')?'<span class="badge b-y">'+T('بصمة ناقصة','Missing')+'</span>':''}${x.l?'<span class="badge b-y">+'+x.l+'</span>':''}${x.y?'<span class="badge b-y">-'+x.y+'</span>':''}</div>`).join('')+'</div>'}
+function leave(){let h='<div class="box"><b>'+T('الأرصدة','Balances')+'</b>'+(S.bal.map(b=>`<div class="row"><div class="n">${esc(LANG=='en'&&b.en?b.en:b.n)}</div><div>${b.u}${b.tot?' / '+b.tot:''}</div></div>`).join('')||'<div class="c">—</div>')+'</div>';
+ h+='<div class="box"><b>'+T('طلب إجازة','Request leave')+'</b><select id="lt">'+S.types.map(t=>`<option value="${t.id}">${esc(LANG=='en'&&t.en?t.en:t.n)}</option>`).join('')+'</select><input type="date" id="lf"><input type="date" id="le"><input id="ln" placeholder="'+T('ملاحظة','Note')+'"><button style="width:100%" onclick="reqLeave()">'+T('إرسال','Send')+'</button><div id="lm"></div></div>';
+ h+='<div class="box"><b>'+T('إجازاتي','My leave')+'</b>'+(S.lv.map(l=>`<div class="row"><div class="n">${esc(l.ty)}<div class="c">${l.f} → ${l.t} (${l.n})</div></div><span class="badge ${l.st=='approved'?'b-g':l.st=='rejected'?'b-r':'b-y'}">${l.st=='approved'?T('موافق','OK'):l.st=='rejected'?T('مرفوض','Rejected'):T('بانتظار','Pending')}</span></div>`).join('')||'<div class="c">—</div>')+'</div>';return h}
+async function req(o){o.t=K;o.at=new Date().toISOString();if(demo){alert('demo');return true}try{await DB.collection('hr_req').add(o);return true}catch(e){return false}}
+async function reqLeave(){const f=$('#lf').value,e=$('#le').value||f;if(!f||e<f){$('#lm').innerHTML='<div class="msg">'+T('اختر التاريخ','Pick dates')+'</div>';return}
+ const ok=await req({k:'leave',a:$('#lt').value,b:f,c:e,n:$('#ln').value.slice(0,200)});$('#lm').innerHTML='<div class="msg">'+(ok?T('تم الإرسال. ستظهر حالتها بعد مراجعة الموارد البشرية.','Sent. Status will show after HR reviews.'):T('تعذر الإرسال','Could not send'))+'</div>'}
+function circ(){return S.ci.map(c=>`<div class="box"><b>${esc(c.t)}</b> <span class="c">${c.d}</span><div style="white-space:pre-wrap;margin:6px 0">${esc(c.b)}</div>${c.r?'<span class="badge b-g">'+T('تمت القراءة','Read')+'</span>':`<button class="sm" onclick="readC('${c.id}')">${T('قرأت','I have read')}</button>`}</div>`).join('')||'<div class="msg">—</div>'}
+async function readC(id){if(await req({k:'read',a:id})){const c=S.ci.find(x=>x.id==id);c.r=true;draw()}}
+function docs(){return '<div class="box">'+(S.docs.map(d=>`<div class="row"><div class="n">${esc(LANG=='en'&&d.en?d.en:d.n)}<div class="c">${d.exp}</div></div><span class="badge ${d.l<=7?'b-r':d.l<=30?'b-y':'b-g'}">${d.l<0?T('منتهية','Expired'):d.l+' '+T('يوم','d')}</span></div>`).join('')||'<div class="c">—</div>')+'</div>'}
+if(LANG=='en')document.documentElement.dir='ltr';boot();
+</script></body></html>

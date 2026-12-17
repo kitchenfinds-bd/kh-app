@@ -52,15 +52,15 @@ async function loadAll(){
  try{const cc=await DB.collection('hr_cfg').doc('circ').get();CIRC=cc.exists?cc.data():{list:[],reqs:[]}}catch(x){}
  const s=await DB.collection('hr_emp').get();EMP=s.docs.map(d=>({id:d.id,...d.data()}))}
 async function saveCfg(){if(demo){localStorage.setItem('hrdemo_cfg',JSON.stringify(CFG));return}await DB.collection('hr_cfg').doc('main').set(CFG)}
-async function saveEmp(e){const i=EMP.findIndex(x=>x.id==e.id);if(i<0)EMP.push(e);else EMP[i]=e;
+async function saveEmp(e){schedSync();const i=EMP.findIndex(x=>x.id==e.id);if(i<0)EMP.push(e);else EMP[i]=e;
  if(demo){localStorage.setItem('hrdemo_emp',JSON.stringify(EMP));return}const {id,...d}=e;await DB.collection('hr_emp').doc(id).set(d)}
 async function delEmp(id){EMP=EMP.filter(x=>x.id!=id);if(demo){localStorage.setItem('hrdemo_emp',JSON.stringify(EMP));return}await DB.collection('hr_emp').doc(id).delete()}
 // ---------- boot / login ----------
 async function boot(){
- if(demo){await loadAll();seedDemo();return draw()}
+ if(demo){await loadAll();seedDemo();draw();schedSync();return}
  const u=await new Promise(r=>{const x=AUTH.onAuthStateChanged(v=>{x();r(v)})});
  if(!u)return loginView();
- try{await loadAll();draw()}catch(e){app.innerHTML='<div class="msg rd">'+T('لا توجد صلاحية لهذا الحساب','This account has no access')+' <button class="alt sm" onclick="AUTH.signOut().then(loginView)">'+T('خروج','Sign out')+'</button></div>'}}
+ try{await loadAll();draw();procReq().then(schedSync)}catch(e){app.innerHTML='<div class="msg rd">'+T('لا توجد صلاحية لهذا الحساب','This account has no access')+' <button class="alt sm" onclick="AUTH.signOut().then(loginView)">'+T('خروج','Sign out')+'</button></div>'}}
 function loginView(){app.innerHTML='<h3>'+T('تسجيل الدخول','Sign in')+'</h3><label>Email</label><input class="pw" id="em" type="email" dir="ltr" autocomplete="username"><label>'+T('كلمة السر','Password')+'</label><input class="pw" id="pw" type="password" dir="ltr" autocomplete="current-password" onkeydown="if(event.key==\'Enter\')login()"><button style="width:100%;margin-top:10px" onclick="login()">'+T('دخول','Enter')+'</button><div id="e"></div>'}
 async function login(){try{await AUTH.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value);boot()}catch(e){$('#e').innerHTML='<div class="msg rd">'+T('بيانات الدخول غير صحيحة','Wrong email or password')+'</div>'}}
 function seedDemo(){if(EMP.length||localStorage.getItem('hrdemo_seeded'))return;localStorage.setItem('hrdemo_seeded','1');
@@ -108,7 +108,7 @@ function empForm(){const e=EMP.find(x=>x.id==SEL)||EMP_NEW;if(!e){SEL=null;retur
  +`<div><label>${T('الحالة','Status')}</label><select class="pw" id="f_status"><option value="active" ${e.status!='left'?'selected':''}>${T('على رأس العمل','Active')}</option><option value="left" ${e.status=='left'?'selected':''}>${T('ترك العمل','Left')}</option></select></div></div>`
  +'<h3>'+T('المستندات والمدد','Documents & expiry')+'</h3><div class="c" style="margin-bottom:4px">'+T('اترك الحقول فارغة لمن ليس لديه المستند','Leave empty if the employee does not have it')+'</div>'
  +CFG.docTypes.map(t=>{const d=(e.docs||{})[t.id]||{};return `<div class="box"><b>${esc(dtn(t))}</b> ${d.exp?badge(daysLeft(d.exp)):''}<div class="grid"><div><label>${T('الرقم','Number')}</label><input class="pw" id="dn_${t.id}" value="${esc(d.no)}"></div><div><label>${T('تاريخ الانتهاء','Expiry date')}</label><input class="pw" type="date" id="de_${t.id}" value="${esc(d.exp)}"></div></div><label>${T('ملاحظة (مثلاً فئة التأمين)','Note (e.g. insurance class)')}</label><input class="pw" id="dt_${t.id}" value="${esc(d.note)}"></div>`}).join('')
- +extraV(e)+'<label>'+T('ملاحظات','Notes')+'</label><textarea class="pw" id="f_notes" rows="3">'+esc(e.notes)+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="saveE()">'+T('حفظ','Save')+'</button>'+(EMP.find(x=>x.id==SEL)?'<button class="red" onclick="delE()">'+T('حذف','Delete')+'</button>':'')+'</div><div id="e2"></div>';
+ +appV(e)+extraV(e)+'<label>'+T('ملاحظات','Notes')+'</label><textarea class="pw" id="f_notes" rows="3">'+esc(e.notes)+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="saveE()">'+T('حفظ','Save')+'</button>'+(EMP.find(x=>x.id==SEL)?'<button class="red" onclick="delE()">'+T('حذف','Delete')+'</button>':'')+'</div><div id="e2"></div>';
  return h}
 async function saveE(){const e=EMP.find(x=>x.id==SEL)||EMP_NEW,g=k=>($('#f_'+k).value||'').trim();
  if(!g('name')){$('#e2').innerHTML='<div class="msg rd">'+T('الاسم مطلوب','Name is required')+'</div>';return}
@@ -156,7 +156,7 @@ function shTimes(e,d){const v=shiftFor(e,d);if(!v||v=='off')return null;let a,b;
 async function loadAtt(ym){ATT={};const [y,m]=ym.split('-').map(Number);const ms=[-1,0,1].map(k=>{const x=new Date(Date.UTC(y,m-1+k,1));return x.toISOString().slice(0,7)});
  if(demo){const a=JSON.parse(localStorage.getItem('hrdemo_att')||'{}');Object.keys(a).forEach(k=>{if(ms.includes(a[k].m))ATT[k]=a[k]});return}
  const q=await DB.collection('hr_att').where('m','in',ms).get();q.docs.forEach(d=>ATT[d.id]=d.data())}
-async function saveAtt(id){const d=ATT[id];if(demo){const a=JSON.parse(localStorage.getItem('hrdemo_att')||'{}');a[id]=d;localStorage.setItem('hrdemo_att',JSON.stringify(a));return}await DB.collection('hr_att').doc(id).set(d)}
+async function saveAtt(id){schedSync();const d=ATT[id];if(demo){const a=JSON.parse(localStorage.getItem('hrdemo_att')||'{}');a[id]=d;localStorage.setItem('hrdemo_att',JSON.stringify(a));return}await DB.collection('hr_att').doc(id).set(d)}
 const punchesOf=e=>{const o=[];Object.keys(ATT).forEach(k=>{if(k.startsWith(e.id+'_'))o.push(...(ATT[k].p||[]))});return o.map(pMin).sort((a,b)=>a-b)}
 const fixOf=(e,d)=>((ATT[e.id+'_'+d.slice(0,7)]||{}).fix||{})[d];
 function calc(e,from,to){const P=punchesOf(e),asg={},out=[];const w=WIN();let ds=1e12;EMP.forEach(x=>{if(x.branch==e.branch)punchesOf(x).forEach(t=>{if(t<ds)ds=t})});const dsd=ds<1e12?dOf(ds):'9999-99-99';
@@ -245,7 +245,7 @@ function calcEos(id){const e=EMP.find(x=>x.id==id),w=+e.wage||0,o=$('#eo_o');if(
  const full=yrs<=5?yrs*w/2:2.5*w+(yrs-5)*w;let f=1,note='';if(res){if(yrs<2){f=0;note=T('استقالة قبل سنتين: لا مكافأة','Resignation under 2 years: no award')}else if(yrs<=5){f=1/3;note=T('ثلث المكافأة','One third')}else if(yrs<10){f=2/3;note=T('ثلثا المكافأة','Two thirds')}else note=T('المكافأة كاملة','Full award')}
  o.innerHTML='<div class="msg gr"><b>'+(full*f).toFixed(2)+' SAR</b><div class="c">'+T('مدة الخدمة','Service')+': '+yrs.toFixed(2)+' '+T('سنة','years')+' • '+T('المكافأة الكاملة','Full award')+': '+full.toFixed(2)+' '+note+'</div><div class="c">'+T('تقدير حسب المادتين 84 و85 من نظام العمل، راجع مكتب العمل قبل الدفع. لا يشمل الإجازات والمستحقات الأخرى.','Estimate per Labor Law Articles 84 and 85. Confirm before paying. Excludes leave pay and other dues.')+'</div></div>'}
 // ---------- circulars & requests ----------
-async function saveCirc(){if(demo){localStorage.setItem('hrdemo_circ',JSON.stringify(CIRC));return}await DB.collection('hr_cfg').doc('circ').set(CIRC)}
+async function saveCirc(){schedSync();if(demo){localStorage.setItem('hrdemo_circ',JSON.stringify(CIRC));return}await DB.collection('hr_cfg').doc('circ').set(CIRC)}
 const audEmps=a=>EMP.filter(e=>e.status!='left'&&(a=='all'||(a.startsWith('b:')&&e.branch==a.slice(2))||(a.startsWith('d:')&&e.dept==a.slice(2))));
 const audName=a=>a=='all'?T('الجميع','Everyone'):a.startsWith('b:')?bn(a.slice(2)):dn(a.slice(2));
 function circV(){let h='<div class="box"><b>'+T('تعميم جديد','New circular')+'</b><label>'+T('العنوان','Title')+'</label><input class="pw" id="cc_t"><label>'+T('النص','Text')+'</label><textarea class="pw" id="cc_b" rows="3"></textarea><label>'+T('إلى','To')+'</label><select class="pw" id="cc_a"><option value="all">'+T('الجميع','Everyone')+'</option>'+CFG.branches.map(b=>`<option value="b:${b.id}">${T('فرع','Branch')}: ${esc(b.n)}</option>`).join('')+CFG.depts.map(d=>`<option value="d:${d.id}">${T('قسم','Dept')}: ${esc(d.n)}</option>`).join('')+'</select><button style="margin-top:8px" onclick="addCirc()">'+T('نشر','Publish')+'</button></div>';
@@ -269,13 +269,36 @@ function homeExtra(){let h='';const t=today();const bd=[];EMP.filter(e=>e.status
  const lv=EMP.filter(e=>(e.leaves||[]).some(l=>l.st=='pending')).length;if(lv)h+='<div class="msg yl" style="cursor:pointer" onclick="TAB=\'l\';draw()">'+T('طلبات إجازة بانتظار الموافقة: ','Leave requests pending: ')+lv+'</div>';
  const ro=CIRC.reqs.filter(r=>r.st=='open').length;if(ro)h+='<div class="msg yl" style="cursor:pointer" onclick="TAB=\'c\';draw()">'+T('طلبات موظفين مفتوحة: ','Open employee requests: ')+ro+'</div>';
  return h}
+
+// ---------- employee app (sync snapshot) ----------
+const ME_URL=()=>location.origin+location.pathname.replace(/[^\/]*$/,'')+'me.html';
+const tokGen=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('')};
+function appV(e){if(isNew(e))return '';const url=e.tok?ME_URL()+'?k='+e.tok+(demo?'&demo=1':''):'';
+ let h='<h3>'+T('تطبيق الموظف','Employee app')+'</h3><div class="box">';
+ if(!e.tok)h+='<div class="c">'+T('أنشئ رابطاً خاصاً بهذا الموظف ليرى هو فقط بياناته.','Create a private link so this employee sees only his own data.')+'</div><button style="margin-top:6px" onclick="mkTok(\''+e.id+'\')">'+T('إنشاء الرابط','Create link')+'</button>';
+ else{const ph=(e.phone||'').replace(/\D/g,'').replace(/^00/,'').replace(/^0(5\d{8})$/,'966$1');const msg=encodeURIComponent(T('رابط تطبيقك في بيت الخمير (افتحه ثم أضفه إلى الشاشة الرئيسية):\n','Your Khamir House app link (open it, then Add to Home screen):\n')+url);
+  h+='<div class="c" style="word-break:break-all;direction:ltr">'+esc(url)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="sm alt" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+url+'\')">'+T('نسخ','Copy')+'</button>'+(ph?'<a href="https://wa.me/'+ph+'?text='+msg+'" target="_blank"><button class="sm" style="background:var(--green)">WhatsApp</button></a>':'')+'<button class="sm red" onclick="if(confirm(\''+T('إلغاء الرابط القديم وإنشاء جديد؟','Cancel old link and create a new one?')+'\'))mkTok(\''+e.id+'\',true)">'+T('رابط جديد','New link')+'</button></div><div class="c" style="margin-top:6px">'+T('الرابط شخصي، لا تُرسله لغير صاحبه.','Personal link. Send only to the employee.')+'</div>'}
+ return h+'</div>'}
+async function mkTok(id,renew){const e=EMP.find(x=>x.id==id);const old=e.tok;e.tok=tokGen();await saveEmp(e);if(old&&!demo){try{await DB.collection('hr_me').doc(old).delete()}catch(x){}}draw()}
+let syncT=null;function schedSync(){clearTimeout(syncT);syncT=setTimeout(syncAll,4000)}
+function snapOf(e){const t=today(),sc=[];for(let i=0;i<14;i++){const d=addD(t,i),v=shiftFor(e,d),st=shTimes(e,d);sc.push({d,off:!st,s:st?hm(st[0]):'',e:st?hm(st[1]):''})}
+ const from=addD(t,-35),rows=calc(e,from,t).map(r=>({d:r.d,s:hm(r.s),e:hm(r.en),i:r.in!=null?hm(r.in):'',o:r.out!=null?hm(r.out):'',st:r.st,l:r.late,y:r.early}));
+ const y=+t.slice(0,4);const lv=(e.leaves||[]).filter(l=>l.from.slice(0,4)==String(y)||l.to.slice(0,4)==String(y)).map(l=>({id:l.id,f:l.from,t:l.to,n:l.days,ty:ltn(l.type),st:l.st}));
+ const bal=CFG.leaveTypes.filter(x=>+x.days||usedDays(e,x.id,y)).map(x=>({n:x.n,en:x.en||'',u:usedDays(e,x.id,y),tot:+x.days||0}));
+ const docs=CFG.docTypes.map(x=>{const d=(e.docs||{})[x.id];return d&&d.exp?{n:x.n,en:x.en||'',exp:d.exp,l:daysLeft(d.exp)}:null}).filter(Boolean);
+ const ci=CIRC.list.filter(c=>audEmps(c.aud).some(z=>z.id==e.id)).slice(-15).reverse().map(c=>({id:c.id,t:c.title,b:c.body,d:c.date,r:!!(c.read||{})[e.id]}));
+ return {name:e.name,nameEn:e.nameEn||'',no:e.empNo||'',br:bn(e.branch),dept:dn(e.dept),job:e.job||'',sc,att:rows,lv,bal,docs,ci,types:CFG.leaveTypes.map(x=>({id:x.id,n:x.n,en:x.en||''})),upd:new Date().toISOString()}}
+async function syncAll(){if(!CFG)return;const keep=ATT;try{await loadAtt(today().slice(0,7));const m={};for(const e of EMP){if(!e.tok||e.status=='left')continue;const sn=snapOf(e);if(demo)m[e.tok]=sn;else await DB.collection('hr_me').doc(e.tok).set(sn)}if(demo)localStorage.setItem('hrdemo_me',JSON.stringify(m))}catch(x){console.warn('sync',x)}ATT=keep}
+async function procReq(){if(demo)return;try{const q=await DB.collection('hr_req').get();let ch=false,cc=false;for(const d of q.docs){const r=d.data(),e=EMP.find(x=>x.tok&&x.tok==r.t);if(e){if(r.k=='leave'&&r.b&&r.c&&r.c>=r.b){e.leaves=e.leaves||[];e.leaves.push({id:uid(),type:r.a,from:r.b,to:r.c,days:dDiff(r.b,r.c),st:'pending',note:String(r.n||'').slice(0,200),at:today(),by:'employee'});await saveEmp(e);ch=true}
+ if(r.k=='read'){const c=CIRC.list.find(z=>z.id==r.a);if(c){c.read=c.read||{};c.read[e.id]=today();cc=true}}}
+ await d.ref.delete()}if(cc)await saveCirc();if(ch||cc)draw()}catch(x){console.warn('req',x)}}
 // ---------- settings ----------
 const LISTS=()=>[['branches',T('الفروع','Branches'),[['n',T('الاسم','Name')],['en','English'],['machine',T('جهاز البصمة (اسم/رقم)','Fingerprint machine')]]],
  ['depts',T('الأقسام','Departments'),[['n',T('الاسم','Name')],['en','English']]],
  ['docTypes',T('أنواع المستندات','Document types'),[['n',T('الاسم','Name')],['en','English']],true],
  ['shifts',T('قوالب الشيفت','Shift templates'),[['n',T('الاسم','Name')],['start',T('من','From'),'time'],['end',T('إلى','To'),'time']]],
  ['leaveTypes',T('أنواع الإجازات','Leave types'),[['n',T('الاسم','Name')],['en','English'],['days',T('أيام في السنة','Days / year'),'number']]]];
-function setV(){let h='<div class="box"><label>'+T('عدد الأيام قبل الانتهاء لبدء التنبيه','Alert days before expiry')+'</label><input type="number" id="ad" value="'+CFG.alertDays+'" style="width:100px" onchange="CFG.alertDays=Math.max(1,+this.value||15);saveCfg();"><label>'+T('سماح التأخير (دقائق)','Late/early grace (min)')+'</label><input type="number" value="'+GRACE()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.grace=Math.max(0,+this.value||0);saveCfg()"><label>'+T('نافذة مطابقة البصمة للشيفت (دقائق قبل/بعد)','Punch match window (min before/after shift)')+'</label><input type="number" value="'+WIN()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.win=Math.max(30,+this.value||240);saveCfg()"></div>';
+function setV(){let h='<div class="box"><button class="alt" onclick="syncAll().then(()=>procReq()).then(()=>alert(T(\'تم التحديث\',\'Updated\')))">'+T('تحديث تطبيقات الموظفين الآن','Refresh employee apps now')+'</button></div><div class="box"><label>'+T('عدد الأيام قبل الانتهاء لبدء التنبيه','Alert days before expiry')+'</label><input type="number" id="ad" value="'+CFG.alertDays+'" style="width:100px" onchange="CFG.alertDays=Math.max(1,+this.value||15);saveCfg();"><label>'+T('سماح التأخير (دقائق)','Late/early grace (min)')+'</label><input type="number" value="'+GRACE()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.grace=Math.max(0,+this.value||0);saveCfg()"><label>'+T('نافذة مطابقة البصمة للشيفت (دقائق قبل/بعد)','Punch match window (min before/after shift)')+'</label><input type="number" value="'+WIN()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.win=Math.max(30,+this.value||240);saveCfg()"></div>';
  LISTS().forEach(([k,title,fl,isDoc])=>{h+='<div class="sh">'+title+'</div>'+(CFG[k]||[]).map((x,i)=>`<div class="row">${fl.map(f=>`<input style="flex:1;min-width:90px" ${f[2]?'type="'+f[2]+'"':''} placeholder="${f[1]}" value="${esc(x[f[0]])}" onchange="upd('${k}',${i},'${f[0]}',this.value)">`).join('')}${isDoc?`<label class="c" style="margin:0"><input type="checkbox" ${x.on!==false?'checked':''} onchange="upd('${k}',${i},'on',this.checked)"> ${T('تنبيه','Alert')}</label>`:''}<button class="red sm" onclick="rm('${k}',${i})">✕</button></div>`).join('')+`<button class="alt sm" onclick="addL('${k}')">+ ${T('إضافة','Add')}</button>`});
  return h+'<div class="c" style="margin-top:16px">'+T('كل ما هنا يمكن تغييره في أي وقت بدون برمجة.','Everything here can be changed any time, no coding.')+'</div>'}
 function upd(k,i,f,v){CFG[k][i][f]=v;saveCfg()}
