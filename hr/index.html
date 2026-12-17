@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيت الخمير - الموارد البشرية</title><meta name="theme-color" content="#97533a"><meta name="robots" content="noindex">
+<style>
+:root{--cream:#f8ede2;--sand:#dcc1a3;--tan:#b39d7e;--brown:#97533a;--dark:#2b2420;--orange:#e8602c;--yellow:#f2b02e;--green:#2e7d32}
+*{box-sizing:border-box}body{font-family:system-ui,Arial;margin:0;background:var(--cream);color:var(--dark);font-size:18px}
+header{padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--sand);background:var(--cream)}
+header img{width:46px;height:46px;border-radius:50%}header .t{flex:1;font-size:19px;color:var(--brown);font-weight:700}
+main{padding:12px;max-width:820px;margin:auto}
+button{font-size:17px;padding:10px 14px;border:0;border-radius:12px;background:var(--brown);color:#fff;cursor:pointer}
+button.alt{background:var(--sand);color:var(--dark)}button.red{background:var(--orange)}button.sm{font-size:14px;padding:6px 10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs button{flex:1;min-width:90px}
+.row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:6px 0;flex-wrap:wrap}
+.row .n{flex:1;min-width:140px;font-weight:600}.c{color:#8a7a68;font-size:14px;font-weight:400}
+input,select,textarea{font-size:17px;padding:9px;border:1px solid var(--tan);border-radius:8px;background:#fff;max-width:100%}
+input.pw,select.pw{width:100%;margin:5px 0}label{display:block;margin:8px 0 2px;font-size:15px;color:#6b5a48}
+.msg{padding:12px;border-radius:12px;background:#fff3d1;margin:8px 0}.rd{background:#fde2dc;border:1px solid var(--orange)}.yl{background:#fff3d1;border:1px solid var(--yellow)}.gr{background:#e8f0dc}
+h3{color:var(--brown);margin:14px 0 6px}.sh{background:var(--yellow);font-weight:700;padding:6px 12px;border-radius:10px;margin:14px 0 4px}
+.badge{display:inline-block;border-radius:10px;padding:2px 9px;font-size:14px;font-weight:700;color:#fff}.b-r{background:var(--orange)}.b-y{background:#c98a00}.b-g{background:var(--green)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:520px){.grid{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid var(--sand);border-radius:12px;padding:10px;margin:8px 0}
+</style></head><body>
+<header><img src="logo.png" alt=""><div class="t">بيت الخمير • الموارد البشرية</div><button class="alt sm" onclick="setLang()" id="lg"></button></header>
+<main id="app"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const P=new URLSearchParams(location.search);
+if(P.get('demo')==='1')localStorage.setItem('hrdemo','1');if(P.get('demo')==='0')localStorage.removeItem('hrdemo');
+const demo=localStorage.getItem('hrdemo')==='1'||!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
+let DB=null,AUTH=null,CFG=null,EMP=[],TAB='h',SEL=null,Q='',FB='',FD='';
+if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth()}
+let LANG=localStorage.getItem('hrlang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;
+function setLang(){LANG=LANG=='ar'?'en':LANG=='en'?'mix':'ar';localStorage.setItem('hrlang',LANG);document.documentElement.dir=LANG=='en'?'ltr':'rtl';draw()}
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+const daysLeft=d=>Math.round((new Date(d+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
+// ---------- storage (Firestore hr_* or local demo) ----------
+const DEF={alertsOn:true,alertDays:15,
+ branches:['الصفا','النسيم','المحمدية','الرحيلي','مكة','المروة','الحمدانية','المصنع'].map(n=>({id:uid(),n,en:'',machine:''})),
+ depts:['المقليات','المخبوزات','المبيعات','الإدارة','السائقين'].map(n=>({id:uid(),n,en:''})),
+ docTypes:[['إقامة','Iqama'],['بطاقة صحية','Health card'],['تأمين طبي','Medical insurance'],['جواز سفر','Passport'],['عقد عمل','Contract'],['رخصة قيادة','Driving licence']].map(x=>({id:uid(),n:x[0],en:x[1],on:true})),
+ shifts:[],leaveTypes:['سنوية|Annual','مرضية|Sick','طارئة|Emergency','بدون راتب|Unpaid'].map(x=>({id:uid(),n:x.split('|')[0],en:x.split('|')[1],days:''}))};
+async function loadAll(){
+ if(demo){CFG=JSON.parse(localStorage.getItem('hrdemo_cfg')||'null')||JSON.parse(JSON.stringify(DEF));EMP=JSON.parse(localStorage.getItem('hrdemo_emp')||'[]');return}
+ const c=await DB.collection('hr_cfg').doc('main').get();CFG=c.exists?c.data():JSON.parse(JSON.stringify(DEF));
+ if(!c.exists)await DB.collection('hr_cfg').doc('main').set(CFG);
+ const s=await DB.collection('hr_emp').get();EMP=s.docs.map(d=>({id:d.id,...d.data()}))}
+async function saveCfg(){if(demo){localStorage.setItem('hrdemo_cfg',JSON.stringify(CFG));return}await DB.collection('hr_cfg').doc('main').set(CFG)}
+async function saveEmp(e){const i=EMP.findIndex(x=>x.id==e.id);if(i<0)EMP.push(e);else EMP[i]=e;
+ if(demo){localStorage.setItem('hrdemo_emp',JSON.stringify(EMP));return}const {id,...d}=e;await DB.collection('hr_emp').doc(id).set(d)}
+async function delEmp(id){EMP=EMP.filter(x=>x.id!=id);if(demo){localStorage.setItem('hrdemo_emp',JSON.stringify(EMP));return}await DB.collection('hr_emp').doc(id).delete()}
+// ---------- boot / login ----------
+async function boot(){
+ if(demo){await loadAll();seedDemo();return draw()}
+ const u=await new Promise(r=>{const x=AUTH.onAuthStateChanged(v=>{x();r(v)})});
+ if(!u)return loginView();
+ try{await loadAll();draw()}catch(e){app.innerHTML='<div class="msg rd">'+T('لا توجد صلاحية لهذا الحساب','This account has no access')+' <button class="alt sm" onclick="AUTH.signOut().then(loginView)">'+T('خروج','Sign out')+'</button></div>'}}
+function loginView(){app.innerHTML='<h3>'+T('تسجيل الدخول','Sign in')+'</h3><label>Email</label><input class="pw" id="em" type="email" dir="ltr" autocomplete="username"><label>'+T('كلمة السر','Password')+'</label><input class="pw" id="pw" type="password" dir="ltr" autocomplete="current-password" onkeydown="if(event.key==\'Enter\')login()"><button style="width:100%;margin-top:10px" onclick="login()">'+T('دخول','Enter')+'</button><div id="e"></div>'}
+async function login(){try{await AUTH.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value);boot()}catch(e){$('#e').innerHTML='<div class="msg rd">'+T('بيانات الدخول غير صحيحة','Wrong email or password')+'</div>'}}
+function seedDemo(){if(EMP.length||localStorage.getItem('hrdemo_seeded'))return;localStorage.setItem('hrdemo_seeded','1');
+ const t=new Date(Date.now()+3*3600e3),add=n=>new Date(t.getTime()+n*864e5).toISOString().slice(0,10);const dt=CFG.docTypes;
+ EMP=[{id:uid(),name:'شاكر',nameEn:'Shaker',empNo:'101',machineId:'12',branch:CFG.branches[0].id,dept:CFG.depts[0].id,job:'عامل',status:'active',docs:{[dt[0].id]:{no:'2412345678',exp:add(9)},[dt[1].id]:{no:'H-55',exp:add(40)},[dt[2].id]:{no:'P-9',exp:add(200),note:'Class B'}}},
+ {id:uid(),name:'ريان',nameEn:'Rayyan',empNo:'102',machineId:'13',branch:CFG.branches[0].id,dept:CFG.depts[2].id,job:'مشرف',status:'active',docs:{[dt[0].id]:{no:'2498765432',exp:add(-3)},[dt[1].id]:{no:'H-56',exp:add(12)}}},
+ {id:uid(),name:'علي',nameEn:'Ali',empNo:'103',machineId:'14',branch:CFG.branches[1].id,dept:CFG.depts[1].id,job:'عامل',status:'active',docs:{[dt[0].id]:{no:'2455500011',exp:add(300)}}}];
+ localStorage.setItem('hrdemo_emp',JSON.stringify(EMP))}
+// ---------- helpers ----------
+const bn=id=>{const b=CFG.branches.find(x=>x.id==id);return b?b.n:'—'},dn=id=>{const d=CFG.depts.find(x=>x.id==id);return d?d.n:'—'};
+const dtn=t=>LANG=='en'&&t.en?t.en:t.n;
+function alerts(){const out=[];EMP.filter(e=>e.status!='left').forEach(e=>CFG.docTypes.forEach(t=>{if(t.on===false)return;const d=(e.docs||{})[t.id];if(!d||!d.exp)return;const l=daysLeft(d.exp);if(l<=CFG.alertDays)out.push({e,t,d,l})}));return out.sort((a,b)=>a.l-b.l)}
+const badge=l=>l<0?'<span class="badge b-r">'+T('منتهية منذ ','Expired ')+(-l)+' '+T('يوم','d')+'</span>':l<=7?'<span class="badge b-r">'+l+' '+T('يوم','d')+'</span>':'<span class="badge b-y">'+l+' '+T('يوم','d')+'</span>';
+function draw(){$('#lg').textContent=LANG=='ar'?'English':LANG=='en'?'عربي + English':'عربي';if(!CFG)return;
+ const al=CFG.alertsOn?alerts().length:0;
+ const tabs=[['h',T('الرئيسية','Home')+(al?' ('+al+')':'')],['e',T('الموظفون','Employees')],['s',T('الإعدادات','Settings')]];
+ let h=(demo?'<div class="msg rd" style="text-align:center;font-weight:700">DEMO — '+T('لا يُحفظ شيء في النظام الحقيقي','nothing is saved to the real system')+' <button class="sm" onclick="localStorage.removeItem(\'hrdemo\');localStorage.removeItem(\'hrdemo_seeded\');localStorage.removeItem(\'hrdemo_cfg\');localStorage.removeItem(\'hrdemo_emp\');location.href=location.pathname">Exit</button> <button class="sm alt" onclick="[\'hrdemo_seeded\',\'hrdemo_cfg\',\'hrdemo_emp\'].forEach(k=>localStorage.removeItem(k));location.reload()">Reset</button></div>':'')
+ +'<div class="tabs">'+tabs.map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';SEL=null;draw()">${x[1]}</button>`).join('')+'</div>';
+ h+=TAB=='h'?homeV():TAB=='e'?(SEL?empForm():empList()):setV();app.innerHTML=h}
+// ---------- home ----------
+function homeV(){const a=alerts();let h='<div class="box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1">'+T('التنبيهات قبل انتهاء المدة بـ','Alerts before expiry:')+' <b>'+CFG.alertDays+'</b> '+T('يوم','days')+'</div><button class="sm '+(CFG.alertsOn?'':'alt')+'" onclick="CFG.alertsOn=!CFG.alertsOn;saveCfg();draw()">'+(CFG.alertsOn?T('التنبيهات: تعمل','Alerts: ON'):T('التنبيهات: متوقفة','Alerts: OFF'))+'</button></div>';
+ if(!CFG.alertsOn)return h+'<div class="msg">'+T('التنبيهات متوقفة. اضغط الزر لتشغيلها.','Alerts are off. Press the button to turn them on.')+'</div>';
+ if(!a.length)return h+'<div class="msg gr">✔ '+T('لا توجد مستندات قاربت على الانتهاء','No documents close to expiry')+'</div>';
+ const rd=a.filter(x=>x.l<=7),yl=a.filter(x=>x.l>7);
+ const row=x=>`<div class="row ${x.l<=7?'rd':'yl'}" style="cursor:pointer" onclick="TAB='e';SEL='${x.e.id}';draw()"><div class="n">${esc(x.e.name)}<div class="c">${esc(bn(x.e.branch))} • ${esc(dn(x.e.dept))}</div></div><div>${esc(dtn(x.t))}<div class="c">${esc(x.d.exp)}</div></div>${badge(x.l)}</div>`;
+ if(rd.length)h+='<div class="sh" style="background:var(--orange);color:#fff">'+T('عاجل','Urgent')+' ('+rd.length+')</div>'+rd.map(row).join('');
+ if(yl.length)h+='<div class="sh">'+T('قريباً','Soon')+' ('+yl.length+')</div>'+yl.map(row).join('');
+ return h+'<button class="alt" style="margin-top:10px" onclick="csvAlerts()">Excel (CSV)</button>'}
+// ---------- employees ----------
+function empList(){const q=Q.trim().toLowerCase();
+ const l=EMP.filter(e=>(!FB||e.branch==FB)&&(!FD||e.dept==FD)&&(!q||[e.name,e.nameEn,e.empNo,e.machineId,e.phone].join(' ').toLowerCase().includes(q)));
+ const sel=(id,arr,v,fn,ph)=>`<select id="${id}" onchange="${fn}(this.value)"><option value="">${ph}</option>${arr.map(x=>`<option value="${x.id}" ${x.id==v?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`;
+ let h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><input style="flex:1;min-width:140px" placeholder="'+T('بحث: اسم / رقم','Search name / number')+'" value="'+esc(Q)+'" oninput="Q=this.value;listOnly()">'+sel('fb',CFG.branches,FB,'setFB',T('كل الفروع','All branches'))+sel('fd',CFG.depts,FD,'setFD',T('كل الأقسام','All departments'))+'<button onclick="newEmp()">+ '+T('موظف','Employee')+'</button></div><div id="lst">'+listRows(l)+'</div>';
+ return h+'<button class="alt" style="margin-top:8px" onclick="csvEmp()">Excel (CSV)</button>'}
+const listRows=l=>l.length?l.map(e=>{const w=CFG.docTypes.map(t=>{const d=(e.docs||{})[t.id];return d&&d.exp&&t.on!==false&&daysLeft(d.exp)<=CFG.alertDays?daysLeft(d.exp):null}).filter(x=>x!=null);const m=w.length?Math.min(...w):null;
+ return `<div class="row" style="cursor:pointer" onclick="SEL='${e.id}';draw()"><div class="n">${esc(e.name)}${e.nameEn?' <span class="c">'+esc(e.nameEn)+'</span>':''}<div class="c">${esc(bn(e.branch))} • ${esc(dn(e.dept))} ${e.job?'• '+esc(e.job):''} ${e.status=='left'?'• '+T('ترك العمل','Left'):''}</div></div>${m!=null?badge(m):''}</div>`}).join(''):'<div class="msg">'+T('لا يوجد موظفون','No employees')+'</div>';
+function listOnly(){const q=Q.trim().toLowerCase();$('#lst').innerHTML=listRows(EMP.filter(e=>(!FB||e.branch==FB)&&(!FD||e.dept==FD)&&(!q||[e.name,e.nameEn,e.empNo,e.machineId,e.phone].join(' ').toLowerCase().includes(q))))}
+const setFB=v=>{FB=v;draw()},setFD=v=>{FD=v;draw()};
+function newEmp(){const e={id:uid(),name:'',branch:CFG.branches[0]?CFG.branches[0].id:'',dept:'',status:'active',docs:{}};EMP_NEW=e;SEL=e.id;draw()}
+let EMP_NEW=null;
+function empForm(){const e=EMP.find(x=>x.id==SEL)||EMP_NEW;if(!e){SEL=null;return empList()}
+ const f=(k,lb,type)=>`<div><label>${lb}</label><input class="pw" id="f_${k}" type="${type||'text'}" value="${esc(e[k])}"></div>`;
+ const so=(k,arr)=>`<div><label>${k=='branch'?T('الفرع','Branch'):T('القسم','Department')}</label><select class="pw" id="f_${k}"><option value="">—</option>${arr.map(x=>`<option value="${x.id}" ${x[k=='branch'?'id':'id']==e[k]?'selected':''}>${esc(x.n)}</option>`).join('')}</select></div>`;
+ let h='<button class="alt sm" onclick="SEL=null;EMP_NEW=null;draw()">← '+T('رجوع','Back')+'</button><h3>'+(e.name?esc(e.name):T('موظف جديد','New employee'))+'</h3><div class="grid">'+f('name',T('الاسم (عربي)','Name (Arabic)'))+f('nameEn',T('الاسم (إنجليزي)','Name (English)'))+f('empNo',T('رقم الموظف','Employee no.'))+f('machineId',T('رقم الموظف في جهاز البصمة','Fingerprint machine ID'))+so('branch',CFG.branches)+so('dept',CFG.depts)+f('job',T('الوظيفة','Job title'))+f('nat',T('الجنسية','Nationality'))+f('phone',T('الجوال','Mobile'),'tel')+f('email','Email','email')+f('hire',T('تاريخ التعيين','Hire date'),'date')
+ +`<div><label>${T('الحالة','Status')}</label><select class="pw" id="f_status"><option value="active" ${e.status!='left'?'selected':''}>${T('على رأس العمل','Active')}</option><option value="left" ${e.status=='left'?'selected':''}>${T('ترك العمل','Left')}</option></select></div></div>`
+ +'<h3>'+T('المستندات والمدد','Documents & expiry')+'</h3><div class="c" style="margin-bottom:4px">'+T('اترك الحقول فارغة لمن ليس لديه المستند','Leave empty if the employee does not have it')+'</div>'
+ +CFG.docTypes.map(t=>{const d=(e.docs||{})[t.id]||{};return `<div class="box"><b>${esc(dtn(t))}</b> ${d.exp?badge(daysLeft(d.exp)):''}<div class="grid"><div><label>${T('الرقم','Number')}</label><input class="pw" id="dn_${t.id}" value="${esc(d.no)}"></div><div><label>${T('تاريخ الانتهاء','Expiry date')}</label><input class="pw" type="date" id="de_${t.id}" value="${esc(d.exp)}"></div></div><label>${T('ملاحظة (مثلاً فئة التأمين)','Note (e.g. insurance class)')}</label><input class="pw" id="dt_${t.id}" value="${esc(d.note)}"></div>`}).join('')
+ +'<label>'+T('ملاحظات','Notes')+'</label><textarea class="pw" id="f_notes" rows="3">'+esc(e.notes)+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button style="flex:1" onclick="saveE()">'+T('حفظ','Save')+'</button>'+(EMP.find(x=>x.id==SEL)?'<button class="red" onclick="delE()">'+T('حذف','Delete')+'</button>':'')+'</div><div id="e2"></div>';
+ return h}
+async function saveE(){const e=EMP.find(x=>x.id==SEL)||EMP_NEW,g=k=>($('#f_'+k).value||'').trim();
+ if(!g('name')){$('#e2').innerHTML='<div class="msg rd">'+T('الاسم مطلوب','Name is required')+'</div>';return}
+ const mid=g('machineId');if(mid&&EMP.some(x=>x.id!=e.id&&x.machineId==mid&&x.branch==g('branch'))){$('#e2').innerHTML='<div class="msg rd">'+T('رقم البصمة مستخدم لموظف آخر في نفس الفرع','This machine ID is used by another employee in the same branch')+'</div>';return}
+ ['name','nameEn','empNo','machineId','branch','dept','job','nat','phone','email','hire','status','notes'].forEach(k=>e[k]=g(k));
+ e.docs={};CFG.docTypes.forEach(t=>{const no=$('#dn_'+t.id).value.trim(),exp=$('#de_'+t.id).value,note=$('#dt_'+t.id).value.trim();if(no||exp||note)e.docs[t.id]={no,exp,note}});
+ try{await saveEmp(e);EMP_NEW=null;SEL=null;draw()}catch(err){$('#e2').innerHTML='<div class="msg rd">'+T('لم يُحفظ، أعد المحاولة','Not saved, try again')+'</div>'}}
+async function delE(){if(!confirm(T('حذف هذا الموظف نهائياً؟','Delete this employee permanently?')))return;await delEmp(SEL);SEL=null;draw()}
+// ---------- settings ----------
+const LISTS=()=>[['branches',T('الفروع','Branches'),[['n',T('الاسم','Name')],['en','English'],['machine',T('جهاز البصمة (اسم/رقم)','Fingerprint machine')]]],
+ ['depts',T('الأقسام','Departments'),[['n',T('الاسم','Name')],['en','English']]],
+ ['docTypes',T('أنواع المستندات','Document types'),[['n',T('الاسم','Name')],['en','English']],true],
+ ['shifts',T('قوالب الشيفت','Shift templates'),[['n',T('الاسم','Name')],['start',T('من','From'),'time'],['end',T('إلى','To'),'time']]],
+ ['leaveTypes',T('أنواع الإجازات','Leave types'),[['n',T('الاسم','Name')],['en','English'],['days',T('أيام في السنة','Days / year'),'number']]]];
+function setV(){let h='<div class="box"><label>'+T('عدد الأيام قبل الانتهاء لبدء التنبيه','Alert days before expiry')+'</label><input type="number" id="ad" value="'+CFG.alertDays+'" style="width:100px" onchange="CFG.alertDays=Math.max(1,+this.value||15);saveCfg();">'+'</div>';
+ LISTS().forEach(([k,title,fl,isDoc])=>{h+='<div class="sh">'+title+'</div>'+(CFG[k]||[]).map((x,i)=>`<div class="row">${fl.map(f=>`<input style="flex:1;min-width:90px" ${f[2]?'type="'+f[2]+'"':''} placeholder="${f[1]}" value="${esc(x[f[0]])}" onchange="upd('${k}',${i},'${f[0]}',this.value)">`).join('')}${isDoc?`<label class="c" style="margin:0"><input type="checkbox" ${x.on!==false?'checked':''} onchange="upd('${k}',${i},'on',this.checked)"> ${T('تنبيه','Alert')}</label>`:''}<button class="red sm" onclick="rm('${k}',${i})">✕</button></div>`).join('')+`<button class="alt sm" onclick="addL('${k}')">+ ${T('إضافة','Add')}</button>`});
+ return h+'<div class="c" style="margin-top:16px">'+T('كل ما هنا يمكن تغييره في أي وقت بدون برمجة.','Everything here can be changed any time, no coding.')+'</div>'}
+function upd(k,i,f,v){CFG[k][i][f]=v;saveCfg()}
+function rm(k,i){const x=CFG[k][i];let used=0;if(k=='branches')used=EMP.filter(e=>e.branch==x.id).length;if(k=='depts')used=EMP.filter(e=>e.dept==x.id).length;if(k=='docTypes')used=EMP.filter(e=>e.docs&&e.docs[x.id]).length;
+ if(used&&!confirm(T('مستخدم عند ','Used by ')+used+T(' موظف. حذفه؟',' employees. Delete anyway?')))return;CFG[k].splice(i,1);saveCfg();draw()}
+function addL(k){CFG[k].push({id:uid(),n:'',en:''});saveCfg();draw()}
+// ---------- CSV ----------
+function csv(rows,name){const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
+function csvAlerts(){csv([['Name','Branch','Department','Document','Number','Expiry','Days left']].concat(alerts().map(x=>[x.e.name,bn(x.e.branch),dn(x.e.dept),x.t.n,x.d.no,x.d.exp,x.l])),'expiry-'+today()+'.csv')}
+function csvEmp(){csv([['Name','English','No','Machine ID','Branch','Department','Job','Mobile','Status'].concat(CFG.docTypes.map(t=>t.n+' (expiry)'))].concat(EMP.map(e=>[e.name,e.nameEn,e.empNo,e.machineId,bn(e.branch),dn(e.dept),e.job,e.phone,e.status].concat(CFG.docTypes.map(t=>((e.docs||{})[t.id]||{}).exp||'')))),'employees-'+today()+'.csv')}
+// back-button guard
+(function(){var w=0,t;function arm(){history.pushState({bg:1},'',location.href)}arm();window.addEventListener('popstate',function(){if(w){w=0;history.back();return}w=1;arm();var d=document.getElementById('bgm');if(!d){d=document.createElement('div');d.id='bgm';d.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2b2420;color:#fff;padding:12px 18px;border-radius:14px;z-index:9';d.textContent='اضغط رجوع مرة أخرى للخروج';document.body.appendChild(d)}d.style.display='block';clearTimeout(t);t=setTimeout(function(){d.style.display='none';w=0},3000)})})();
+if(LANG=='en')document.documentElement.dir='ltr';
+boot()
+</script></body></html>
