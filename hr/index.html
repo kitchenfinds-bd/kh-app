@@ -30,7 +30,7 @@ h3{color:var(--brown);margin:14px 0 6px}.sh{background:var(--yellow);font-weight
 const P=new URLSearchParams(location.search);
 if(P.get('demo')==='1')localStorage.setItem('hrdemo','1');if(P.get('demo')==='0')localStorage.removeItem('hrdemo');
 const demo=localStorage.getItem('hrdemo')==='1'||!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
-let DB=null,AUTH=null,CFG=null,EMP=[],TAB='h',SEL=null,Q='',FB='',FD='';
+let RM='p',WK=null,RB='',DB=null,AUTH=null,CFG=null,EMP=[],TAB='h',SEL=null,Q='',FB='',FD='';
 if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth()}
 let LANG=localStorage.getItem('hrlang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;
 function setLang(){LANG=LANG=='ar'?'en':LANG=='en'?'mix':'ar';localStorage.setItem('hrlang',LANG);document.documentElement.dir=LANG=='en'?'ltr':'rtl';draw()}
@@ -44,7 +44,7 @@ const DEF={alertsOn:true,alertDays:15,
  branches:['الصفا','النسيم','المحمدية','الرحيلي','مكة','المروة','الحمدانية','المصنع'].map(n=>({id:uid(),n,en:'',machine:''})),
  depts:['المقليات','المخبوزات','المبيعات','الإدارة','السائقين'].map(n=>({id:uid(),n,en:''})),
  docTypes:[['إقامة','Iqama'],['بطاقة صحية','Health card'],['تأمين طبي','Medical insurance'],['جواز سفر','Passport'],['عقد عمل','Contract'],['رخصة قيادة','Driving licence']].map(x=>({id:uid(),n:x[0],en:x[1],on:true})),
- shifts:[],leaveTypes:['سنوية|Annual','مرضية|Sick','طارئة|Emergency','بدون راتب|Unpaid'].map(x=>({id:uid(),n:x.split('|')[0],en:x.split('|')[1],days:''}))};
+ shifts:[['فجر','03:00','12:00'],['صباحي','06:00','15:00'],['مسائي','13:00','21:00'],['ليلي','21:00','06:00']].map(x=>({id:uid(),n:x[0],start:x[1],end:x[2]})),leaveTypes:['سنوية|Annual','مرضية|Sick','طارئة|Emergency','بدون راتب|Unpaid'].map(x=>({id:uid(),n:x.split('|')[0],en:x.split('|')[1],days:''}))};
 async function loadAll(){
  if(demo){CFG=JSON.parse(localStorage.getItem('hrdemo_cfg')||'null')||JSON.parse(JSON.stringify(DEF));EMP=JSON.parse(localStorage.getItem('hrdemo_emp')||'[]');return}
  const c=await DB.collection('hr_cfg').doc('main').get();CFG=c.exists?c.data():JSON.parse(JSON.stringify(DEF));
@@ -75,10 +75,10 @@ function alerts(){const out=[];EMP.filter(e=>e.status!='left').forEach(e=>CFG.do
 const badge=l=>l<0?'<span class="badge b-r">'+T('منتهية منذ ','Expired ')+(-l)+' '+T('يوم','d')+'</span>':l<=7?'<span class="badge b-r">'+l+' '+T('يوم','d')+'</span>':'<span class="badge b-y">'+l+' '+T('يوم','d')+'</span>';
 function draw(){$('#lg').textContent=LANG=='ar'?'English':LANG=='en'?'عربي + English':'عربي';if(!CFG)return;
  const al=CFG.alertsOn?alerts().length:0;
- const tabs=[['h',T('الرئيسية','Home')+(al?' ('+al+')':'')],['e',T('الموظفون','Employees')],['s',T('الإعدادات','Settings')]];
+ const tabs=[['h',T('الرئيسية','Home')+(al?' ('+al+')':'')],['e',T('الموظفون','Employees')],['r',T('الشيفتات','Roster')],['s',T('الإعدادات','Settings')]];
  let h=(demo?'<div class="msg rd" style="text-align:center;font-weight:700">DEMO — '+T('لا يُحفظ شيء في النظام الحقيقي','nothing is saved to the real system')+' <button class="sm" onclick="localStorage.removeItem(\'hrdemo\');localStorage.removeItem(\'hrdemo_seeded\');localStorage.removeItem(\'hrdemo_cfg\');localStorage.removeItem(\'hrdemo_emp\');location.href=location.pathname">Exit</button> <button class="sm alt" onclick="[\'hrdemo_seeded\',\'hrdemo_cfg\',\'hrdemo_emp\'].forEach(k=>localStorage.removeItem(k));location.reload()">Reset</button></div>':'')
  +'<div class="tabs">'+tabs.map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';SEL=null;draw()">${x[1]}</button>`).join('')+'</div>';
- h+=TAB=='h'?homeV():TAB=='e'?(SEL?empForm():empList()):setV();app.innerHTML=h}
+ h+=TAB=='h'?homeV():TAB=='e'?(SEL?empForm():empList()):TAB=='r'?rosV():setV();app.innerHTML=h}
 // ---------- home ----------
 function homeV(){const a=alerts();let h='<div class="box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1">'+T('التنبيهات قبل انتهاء المدة بـ','Alerts before expiry:')+' <b>'+CFG.alertDays+'</b> '+T('يوم','days')+'</div><button class="sm '+(CFG.alertsOn?'':'alt')+'" onclick="CFG.alertsOn=!CFG.alertsOn;saveCfg();draw()">'+(CFG.alertsOn?T('التنبيهات: تعمل','Alerts: ON'):T('التنبيهات: متوقفة','Alerts: OFF'))+'</button></div>';
  if(!CFG.alertsOn)return h+'<div class="msg">'+T('التنبيهات متوقفة. اضغط الزر لتشغيلها.','Alerts are off. Press the button to turn them on.')+'</div>';
@@ -116,6 +116,32 @@ async function saveE(){const e=EMP.find(x=>x.id==SEL)||EMP_NEW,g=k=>($('#f_'+k).
  e.docs={};CFG.docTypes.forEach(t=>{const no=$('#dn_'+t.id).value.trim(),exp=$('#de_'+t.id).value,note=$('#dt_'+t.id).value.trim();if(no||exp||note)e.docs[t.id]={no,exp,note}});
  try{await saveEmp(e);EMP_NEW=null;SEL=null;draw()}catch(err){$('#e2').innerHTML='<div class="msg rd">'+T('لم يُحفظ، أعد المحاولة','Not saved, try again')+'</div>'}}
 async function delE(){if(!confirm(T('حذف هذا الموظف نهائياً؟','Delete this employee permanently?')))return;await delEmp(SEL);SEL=null;draw()}
+
+// ---------- roster ----------
+const DAYS=[['الأحد','Sun'],['الإثنين','Mon'],['الثلاثاء','Tue'],['الأربعاء','Wed'],['الخميس','Thu'],['الجمعة','Fri'],['السبت','Sat']];
+const addD=(d,n)=>new Date(new Date(d+'T00:00:00Z').getTime()+n*864e5).toISOString().slice(0,10);
+const dow=d=>new Date(d+'T00:00:00Z').getUTCDay();
+const weekStart=d=>addD(d,-dow(d));
+function shiftLbl(v){if(!v)return '';if(v=='off')return T('إجازة','Off');const x=CFG.shifts.find(z=>z.id==v);if(x)return (x.n||'')+' '+x.start+'-'+x.end;return v}
+function shiftFor(e,d){const o=(e.ovr||{})[d];if(o!=null&&o!=='')return o;return (e.roster||{})[dow(d)]||''}
+function rosV(){if(!WK)WK=weekStart(today());
+ let h='';
+ if(!CFG.shifts.length||CFG.shifts.some(x=>!x.start||!x.end))h+='<div class="msg yl">'+T('أضف قوالب الشيفت أولاً من الإعدادات (الاسم، من، إلى). الشيفت الذي ينتهي بعد منتصف الليل يعمل تلقائياً.','First add shift templates in Settings (name, from, to). Shifts crossing midnight work automatically.')+' <button class="sm" onclick="TAB=\'s\';draw()">'+T('الإعدادات','Settings')+'</button></div>';
+ h+='<div class="tabs"><button class="'+(RM=='p'?'':'alt')+'" onclick="RM=\'p\';draw()">'+T('النمط الأسبوعي الثابت','Weekly pattern')+'</button><button class="'+(RM=='w'?'':'alt')+'" onclick="RM=\'w\';draw()">'+T('هذا الأسبوع فقط','This week only')+'</button></div>';
+ if(RM=='w')h+='<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="alt sm" onclick="WK=addD(WK,-7);draw()">→</button><div style="flex:1;text-align:center"><b>'+WK+'</b> — '+addD(WK,6)+'</div><button class="alt sm" onclick="WK=addD(WK,7);draw()">←</button></div>';
+ h+='<select style="margin-bottom:8px" onchange="RB=this.value;draw()"><option value="">'+T('كل الفروع','All branches')+'</option>'+CFG.branches.map(b=>`<option value="${b.id}" ${b.id==RB?'selected':''}>${esc(b.n)}</option>`).join('')+'</select>';
+ const L=EMP.filter(e=>e.status!='left'&&(!RB||e.branch==RB));
+ if(!L.length)return h+'<div class="msg">'+T('لا يوجد موظفون','No employees')+'</div>';
+ const opts=(cur)=>'<option value="">—</option><option value="off" '+(cur=='off'?'selected':'')+'>'+T('إجازة','Off')+'</option>'+CFG.shifts.filter(x=>x.start&&x.end).map(x=>`<option value="${x.id}" ${x.id==cur?'selected':''}>${esc((x.n||'')+' '+x.start+'-'+x.end)}</option>`).join('')+'<option value="c">'+T('وقت خاص…','Custom…')+'</option>'+(cur&&cur!='off'&&!CFG.shifts.find(x=>x.id==cur)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:'');
+ L.forEach(e=>{h+=`<div class="box"><b>${esc(e.name)}</b> <span class="c">${esc(bn(e.branch))}</span><div class="grid" style="margin-top:6px">`;
+  for(let k=0;k<7;k++){const d=RM=='w'?addD(WK,k):null;const cur=RM=='w'?shiftFor(e,d):((e.roster||{})[k]||'');const ov=RM=='w'&&(e.ovr||{})[d]!=null&&(e.ovr||{})[d]!=='';
+   h+=`<div><label style="margin:2px 0">${DAYS[k][LANG=='en'?1:0]}${d?' <span class="c">'+d.slice(5)+'</span>':''}${ov?' <span class="badge b-y">'+T('مخصص','override')+'</span>':''}</label><select class="pw" style="margin:0" onchange="setRos('${e.id}',${k},this.value)">${opts(cur)}</select></div>`}
+  h+='</div></div>'});
+ return h}
+async function setRos(id,k,v){const e=EMP.find(x=>x.id==id);if(v=='c'){v=(prompt(T('اكتب الوقت بهذا الشكل: 17:00-22:00','Type time like 17:00-22:00'))||'').trim();if(!/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(v)){draw();return}}
+ if(RM=='p'){e.roster=e.roster||{};if(v)e.roster[k]=v;else delete e.roster[k]}
+ else{const d=addD(WK,k);e.ovr=e.ovr||{};const base=(e.roster||{})[k]||'';if(v===base||(!v&&!base))delete e.ovr[d];else e.ovr[d]=v||'off'; if(!v&&base)e.ovr[d]='off'}
+ try{await saveEmp(e)}catch(x){alert(T('لم يُحفظ','Not saved'))}draw()}
 // ---------- settings ----------
 const LISTS=()=>[['branches',T('الفروع','Branches'),[['n',T('الاسم','Name')],['en','English'],['machine',T('جهاز البصمة (اسم/رقم)','Fingerprint machine')]]],
  ['depts',T('الأقسام','Departments'),[['n',T('الاسم','Name')],['en','English']]],
