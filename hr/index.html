@@ -30,7 +30,7 @@ h3{color:var(--brown);margin:14px 0 6px}.sh{background:var(--yellow);font-weight
 const P=new URLSearchParams(location.search);
 if(P.get('demo')==='1')localStorage.setItem('hrdemo','1');if(P.get('demo')==='0')localStorage.removeItem('hrdemo');
 const demo=localStorage.getItem('hrdemo')==='1'||!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey);
-let RM='p',WK=null,RB='',DB=null,AUTH=null,CFG=null,EMP=[],TAB='h',SEL=null,Q='',FB='',FD='';
+let ATT={},AM=null,AB='',RM='p',WK=null,RB='',DB=null,AUTH=null,CFG=null,EMP=[],TAB='h',SEL=null,Q='',FB='',FD='';
 if(!demo){firebase.initializeApp(window.FIREBASE_CONFIG);DB=firebase.firestore();AUTH=firebase.auth()}
 let LANG=localStorage.getItem('hrlang')||'mix';const T=(a,b)=>LANG=='ar'?a:LANG=='en'?b:a+' • '+b;
 function setLang(){LANG=LANG=='ar'?'en':LANG=='en'?'mix':'ar';localStorage.setItem('hrlang',LANG);document.documentElement.dir=LANG=='en'?'ltr':'rtl';draw()}
@@ -75,10 +75,10 @@ function alerts(){const out=[];EMP.filter(e=>e.status!='left').forEach(e=>CFG.do
 const badge=l=>l<0?'<span class="badge b-r">'+T('منتهية منذ ','Expired ')+(-l)+' '+T('يوم','d')+'</span>':l<=7?'<span class="badge b-r">'+l+' '+T('يوم','d')+'</span>':'<span class="badge b-y">'+l+' '+T('يوم','d')+'</span>';
 function draw(){$('#lg').textContent=LANG=='ar'?'English':LANG=='en'?'عربي + English':'عربي';if(!CFG)return;
  const al=CFG.alertsOn?alerts().length:0;
- const tabs=[['h',T('الرئيسية','Home')+(al?' ('+al+')':'')],['e',T('الموظفون','Employees')],['r',T('الشيفتات','Roster')],['s',T('الإعدادات','Settings')]];
+ const tabs=[['h',T('الرئيسية','Home')+(al?' ('+al+')':'')],['e',T('الموظفون','Employees')],['r',T('الشيفتات','Roster')],['a',T('الحضور','Attendance')],['s',T('الإعدادات','Settings')]];
  let h=(demo?'<div class="msg rd" style="text-align:center;font-weight:700">DEMO — '+T('لا يُحفظ شيء في النظام الحقيقي','nothing is saved to the real system')+' <button class="sm" onclick="localStorage.removeItem(\'hrdemo\');localStorage.removeItem(\'hrdemo_seeded\');localStorage.removeItem(\'hrdemo_cfg\');localStorage.removeItem(\'hrdemo_emp\');location.href=location.pathname">Exit</button> <button class="sm alt" onclick="[\'hrdemo_seeded\',\'hrdemo_cfg\',\'hrdemo_emp\'].forEach(k=>localStorage.removeItem(k));location.reload()">Reset</button></div>':'')
  +'<div class="tabs">'+tabs.map(x=>`<button class="${TAB==x[0]?'':'alt'}" onclick="TAB='${x[0]}';SEL=null;draw()">${x[1]}</button>`).join('')+'</div>';
- h+=TAB=='h'?homeV():TAB=='e'?(SEL?empForm():empList()):TAB=='r'?rosV():setV();app.innerHTML=h}
+ h+=TAB=='h'?homeV():TAB=='e'?(SEL?empForm():empList()):TAB=='r'?rosV():TAB=='a'?attV():setV();app.innerHTML=h}
 // ---------- home ----------
 function homeV(){const a=alerts();let h='<div class="box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1">'+T('التنبيهات قبل انتهاء المدة بـ','Alerts before expiry:')+' <b>'+CFG.alertDays+'</b> '+T('يوم','days')+'</div><button class="sm '+(CFG.alertsOn?'':'alt')+'" onclick="CFG.alertsOn=!CFG.alertsOn;saveCfg();draw()">'+(CFG.alertsOn?T('التنبيهات: تعمل','Alerts: ON'):T('التنبيهات: متوقفة','Alerts: OFF'))+'</button></div>';
  if(!CFG.alertsOn)return h+'<div class="msg">'+T('التنبيهات متوقفة. اضغط الزر لتشغيلها.','Alerts are off. Press the button to turn them on.')+'</div>';
@@ -142,13 +142,76 @@ async function setRos(id,k,v){const e=EMP.find(x=>x.id==id);if(v=='c'){v=(prompt
  if(RM=='p'){e.roster=e.roster||{};if(v)e.roster[k]=v;else delete e.roster[k]}
  else{const d=addD(WK,k);e.ovr=e.ovr||{};const base=(e.roster||{})[k]||'';if(v===base||(!v&&!base))delete e.ovr[d];else e.ovr[d]=v||'off'; if(!v&&base)e.ovr[d]='off'}
  try{await saveEmp(e)}catch(x){alert(T('لم يُحفظ','Not saved'))}draw()}
+
+// ---------- attendance ----------
+const GRACE=()=>+((CFG.att||{}).grace||10),WIN=()=>+((CFG.att||{}).win||240);
+const nowMin=()=>Math.floor((Date.now()+3*3600e3)/6e4);
+const mOf=(d,hm)=>{const [h,m]=hm.split(':').map(Number);return Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10),h,m)/6e4};
+const pMin=p=>mOf(p.slice(0,10),p.slice(11,16));
+const hm=m=>{const x=new Date(m*6e4);return x.toISOString().slice(11,16)};
+const dOf=m=>new Date(m*6e4).toISOString().slice(0,10);
+function shTimes(e,d){const v=shiftFor(e,d);if(!v||v=='off')return null;let a,b;const t=CFG.shifts.find(x=>x.id==v);if(t){a=t.start;b=t.end}else{const q=v.split('-');a=q[0];b=q[1]}if(!a||!b)return null;
+ const s=mOf(d,a);let en=mOf(d,b);if(en<=s)en+=1440;return [s,en]}
+async function loadAtt(ym){ATT={};const [y,m]=ym.split('-').map(Number);const ms=[-1,0,1].map(k=>{const x=new Date(Date.UTC(y,m-1+k,1));return x.toISOString().slice(0,7)});
+ if(demo){const a=JSON.parse(localStorage.getItem('hrdemo_att')||'{}');Object.keys(a).forEach(k=>{if(ms.includes(a[k].m))ATT[k]=a[k]});return}
+ const q=await DB.collection('hr_att').where('m','in',ms).get();q.docs.forEach(d=>ATT[d.id]=d.data())}
+async function saveAtt(id){const d=ATT[id];if(demo){const a=JSON.parse(localStorage.getItem('hrdemo_att')||'{}');a[id]=d;localStorage.setItem('hrdemo_att',JSON.stringify(a));return}await DB.collection('hr_att').doc(id).set(d)}
+const punchesOf=e=>{const o=[];Object.keys(ATT).forEach(k=>{if(k.startsWith(e.id+'_'))o.push(...(ATT[k].p||[]))});return o.map(pMin).sort((a,b)=>a-b)}
+const fixOf=(e,d)=>((ATT[e.id+'_'+d.slice(0,7)]||{}).fix||{})[d];
+function calc(e,from,to){const P=punchesOf(e),asg={},out=[];const w=WIN();let ds=1e12;EMP.forEach(x=>{if(x.branch==e.branch)punchesOf(x).forEach(t=>{if(t<ds)ds=t})});const dsd=ds<1e12?dOf(ds):'9999-99-99';
+ P.forEach(t=>{const dd=dOf(t);let best=null,bd=1e9;[-1,0,1].forEach(k=>{const d=addD(dd,k),st=shTimes(e,d);if(!st)return;if(t>=st[0]-w&&t<=st[1]+w){const x=Math.abs(t-st[0]);if(x<bd){bd=x;best=d}}});if(best)(asg[best]=asg[best]||[]).push(t)});
+ for(let d=from;d<=to;d=addD(d,1)){const st=shTimes(e,d);if(!st)continue;const [s,en]=st,pl=asg[d]||[],f=fixOf(e,d);
+  const r={d,s,en,st:'ok',in:null,out:null,late:0,early:0,fix:f};
+  if(pl.length>=2&&pl[pl.length-1]-pl[0]>=30){r.in=pl[0];r.out=pl[pl.length-1]}
+  else if(pl.length>=1){const p=pl[0];if(Math.abs(p-s)<=Math.abs(p-en))r.in=p;else r.out=p}
+  if(f){if(f.act=='absent'){r.st='absent';out.push(r);continue}
+   if(f.act=='end')r.out=en;
+   if(f.act=='time'&&f.time){if(r.in==null){let c=mOf(d,f.time);if(c>s+720)c-=1440;if(c<s-720)c+=1440;r.in=c}else{let c=mOf(d,f.time);while(c<r.in)c+=1440;r.out=c}}}
+  if(r.in==null&&r.out==null){if(en>nowMin()||d<dsd||(e.hire&&d<e.hire)){continue}r.st='absent'}
+  else if(r.in==null)r.st='noin';else if(r.out==null){r.st=en>nowMin()?'on':'noout'}
+  if(r.in!=null&&r.in-s>GRACE())r.late=r.in-s;
+  if(r.out!=null&&en-r.out>GRACE())r.early=en-r.out;
+  out.push(r)}
+ return out}
+function attV(){if(!AM){AM=today().slice(0,7);loadAtt(AM).then(draw);return '<div class="msg">…</div>'}
+ const from=AM+'-01',to=addD(new Date(Date.UTC(+AM.slice(0,4),+AM.slice(5,7),1)).toISOString().slice(0,10),-1);
+ const L=EMP.filter(e=>e.status!='left'&&(!AB||e.branch==AB));
+ let h='<div class="box"><b>'+T('استيراد ملف البصمة (CSV)','Import fingerprint file (CSV)')+'</b><div class="c">'+T('اختر الفرع ثم الملف. أي سطر لرقم غير موجود يُتجاهل ويُعرض في النهاية.','Pick the branch, then the file. Rows with unknown IDs are skipped and reported.')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="ib">'+CFG.branches.map(b=>`<option value="${b.id}" ${b.id==AB?'selected':''}>${esc(b.n)}</option>`).join('')+'</select><input type="file" id="if" accept=".csv,.txt,.tsv" onchange="importCsv(this)"></div><div id="ir"></div></div>';
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input type="month" value="'+AM+'" onchange="AM=this.value;loadAtt(AM).then(draw)"><select onchange="AB=this.value;draw()"><option value="">'+T('كل الفروع','All branches')+'</option>'+CFG.branches.map(b=>`<option value="${b.id}" ${b.id==AB?'selected':''}>${esc(b.n)}</option>`).join('')+'</select></div>';
+ const R=L.map(e=>({e,rows:calc(e,from,to)}));
+ const miss=[];R.forEach(x=>x.rows.forEach(r=>{if(r.st=='noin'||r.st=='noout')miss.push({e:x.e,r})}));
+ if(miss.length){h+='<div class="sh">'+T('بصمة ناقصة','Missing punch')+' ('+miss.length+')</div>'+miss.map(({e,r})=>`<div class="row yl"><div class="n">${esc(e.name)}<div class="c">${r.d} • ${r.st=='noout'?T('لا توجد بصمة خروج','No check-out'):T('لا توجد بصمة دخول','No check-in')} • ${r.in!=null?T('دخول','in')+' '+hm(r.in):T('خروج','out')+' '+hm(r.out)}</div></div><button class="sm" onclick="fixDay('${e.id}','${r.d}','end')">${T('استخدم نهاية الشيفت','Use shift end')}</button><button class="sm alt" onclick="fixDay('${e.id}','${r.d}','time')">${T('أدخل وقتاً','Enter time')}</button><button class="sm red" onclick="fixDay('${e.id}','${r.d}','absent')">${T('غياب','Absent')}</button></div>`).join('')}
+ h+='<div class="sh">'+T('ملخص الشهر','Month summary')+'</div>';
+ R.forEach(({e,rows})=>{if(!rows.length)return;const ab=rows.filter(r=>r.st=='absent').length,lt=rows.reduce((a,r)=>a+r.late,0),er=rows.reduce((a,r)=>a+r.early,0),ms=rows.filter(r=>r.st=='noin'||r.st=='noout').length;
+  h+=`<details class="box"><summary><b>${esc(e.name)}</b> <span class="c">${esc(bn(e.branch))}</span> ${ab?'<span class="badge b-r">'+T('غياب','Abs')+' '+ab+'</span> ':''}${lt?'<span class="badge b-y">'+T('تأخير','Late')+' '+lt+'m</span> ':''}${er?'<span class="badge b-y">'+T('خروج مبكر','Early')+' '+er+'m</span> ':''}${ms?'<span class="badge b-y">'+T('ناقص','Missing')+' '+ms+'</span>':''}</summary>`+rows.map(r=>`<div class="row" style="padding:6px"><div class="n">${r.d} <span class="c">${hm(r.s)}-${hm(r.en)}</span></div><div>${r.in!=null?hm(r.in):'—'} → ${r.out!=null?hm(r.out):'—'}</div>${r.st=='absent'?'<span class="badge b-r">'+T('غياب','Absent')+'</span>':''}${r.late?'<span class="badge b-y">+'+r.late+'m</span>':''}${r.early?'<span class="badge b-y">-'+r.early+'m</span>':''}${r.fix?'<span class="c">✎ '+esc(r.fix.reason||'')+'</span>':''}</div>`).join('')+'</details>'});
+ if(!R.some(x=>x.rows.length))h+='<div class="msg">'+T('لا توجد بيانات. حدّد شيفتات الموظفين ثم استورد ملف البصمة.','No data. Set employee shifts, then import the fingerprint file.')+'</div>';
+ return h+'<button class="alt" style="margin-top:8px" onclick="csvAtt()">Excel (CSV)</button>'}
+function csvAtt(){const from=AM+'-01',to=addD(new Date(Date.UTC(+AM.slice(0,4),+AM.slice(5,7),1)).toISOString().slice(0,10),-1);const rows=[['Name','Branch','Date','Shift','In','Out','Status','Late min','Early min','Reason']];EMP.filter(e=>!AB||e.branch==AB).forEach(e=>calc(e,from,to).forEach(r=>rows.push([e.name,bn(e.branch),r.d,hm(r.s)+'-'+hm(r.en),r.in!=null?hm(r.in):'',r.out!=null?hm(r.out):'',r.st,r.late,r.early,(r.fix||{}).reason||''])));csv(rows,'attendance-'+AM+'.csv')}
+async function fixDay(id,d,act){const e=EMP.find(x=>x.id==id);let time='';if(act=='time'){time=(prompt(T('اكتب الوقت مثل 12:00','Type time like 12:00'))||'').trim();if(!/^\d{1,2}:\d{2}$/.test(time))return}
+ const reason=(prompt(T('السبب (مطلوب)','Reason (required)'))||'').trim();if(!reason)return;
+ const k=id+'_'+d.slice(0,7);ATT[k]=ATT[k]||{m:d.slice(0,7),p:[],fix:{}};ATT[k].fix=ATT[k].fix||{};ATT[k].fix[d]={act,time,reason,at:new Date().toISOString(),by:demo?'demo':(AUTH.currentUser||{}).email||''};
+ try{await saveAtt(k)}catch(x){alert(T('لم يُحفظ','Not saved'))}draw()}
+async function importCsv(inp){const f=inp.files[0];if(!f)return;const bid=$('#ib').value;const txt=await f.text();
+ const lines=txt.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim());const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')&&!lines[0].includes(',')?';':',';
+ const cells=l=>l.split(sep).map(x=>x.replace(/^"|"$/g,'').trim());const hd=cells(lines[0]);let idc=hd.findIndex(x=>/(^id$|user ?id|emp|no\.?$|number|badge|pin|رقم)/i.test(x));if(idc<0)idc=0;
+ const byM={};EMP.filter(e=>e.branch==bid&&e.machineId).forEach(e=>byM[String(e.machineId).replace(/^0+/,'')]=e);
+ const re=/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T]+(\d{1,2}):(\d{2})/,re2=/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})[ T]+(\d{1,2}):(\d{2})/;
+ const pad=n=>String(n).padStart(2,'0');let ok=0,dup=0,bad=0;const unk={};const upd={};
+ for(let i=1;i<lines.length;i++){const c=cells(lines[i]);const idv=String(c[idc]||'').replace(/^0+/,'');let ts=null,m;const j=c.join(' ');
+  if(m=j.match(re))ts=m[1]+'-'+pad(m[2])+'-'+pad(m[3])+'T'+pad(m[4])+':'+m[5];else if(m=j.match(re2))ts=m[3]+'-'+pad(m[2])+'-'+pad(m[1])+'T'+pad(m[4])+':'+m[5];
+  if(!ts){bad++;continue}const e=byM[idv];if(!e){unk[idv]=1;continue}
+  const k=e.id+'_'+ts.slice(0,7);if(!upd[k]){const cur=ATT[k]||{m:ts.slice(0,7),p:[],fix:{}};upd[k]={m:cur.m,p:[...(cur.p||[])],fix:cur.fix||{}}}
+  if(upd[k].p.includes(ts)){dup++;continue}upd[k].p.push(ts);ok++}
+ for(const k in upd){ATT[k]=upd[k];await saveAtt(k)}
+ const uk=Object.keys(unk);$('#ir').innerHTML='<div class="msg gr">'+T('أُضيف','Added')+' '+ok+' • '+T('مكرر','duplicates')+' '+dup+(bad?' • '+T('أسطر غير مفهومة','unreadable rows')+' '+bad:'')+'</div>'+(uk.length?'<div class="msg yl">'+T('أرقام غير موجودة في ملفات الموظفين: ','IDs not in employee files: ')+uk.slice(0,30).join(', ')+'</div>':'')
+ ;AM=AM||today().slice(0,7);setTimeout(()=>{const x=$('#ir').innerHTML;draw();$('#ir').innerHTML=x},1200)}
 // ---------- settings ----------
 const LISTS=()=>[['branches',T('الفروع','Branches'),[['n',T('الاسم','Name')],['en','English'],['machine',T('جهاز البصمة (اسم/رقم)','Fingerprint machine')]]],
  ['depts',T('الأقسام','Departments'),[['n',T('الاسم','Name')],['en','English']]],
  ['docTypes',T('أنواع المستندات','Document types'),[['n',T('الاسم','Name')],['en','English']],true],
  ['shifts',T('قوالب الشيفت','Shift templates'),[['n',T('الاسم','Name')],['start',T('من','From'),'time'],['end',T('إلى','To'),'time']]],
  ['leaveTypes',T('أنواع الإجازات','Leave types'),[['n',T('الاسم','Name')],['en','English'],['days',T('أيام في السنة','Days / year'),'number']]]];
-function setV(){let h='<div class="box"><label>'+T('عدد الأيام قبل الانتهاء لبدء التنبيه','Alert days before expiry')+'</label><input type="number" id="ad" value="'+CFG.alertDays+'" style="width:100px" onchange="CFG.alertDays=Math.max(1,+this.value||15);saveCfg();">'+'</div>';
+function setV(){let h='<div class="box"><label>'+T('عدد الأيام قبل الانتهاء لبدء التنبيه','Alert days before expiry')+'</label><input type="number" id="ad" value="'+CFG.alertDays+'" style="width:100px" onchange="CFG.alertDays=Math.max(1,+this.value||15);saveCfg();"><label>'+T('سماح التأخير (دقائق)','Late/early grace (min)')+'</label><input type="number" value="'+GRACE()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.grace=Math.max(0,+this.value||0);saveCfg()"><label>'+T('نافذة مطابقة البصمة للشيفت (دقائق قبل/بعد)','Punch match window (min before/after shift)')+'</label><input type="number" value="'+WIN()+'" style="width:100px" onchange="CFG.att=CFG.att||{};CFG.att.win=Math.max(30,+this.value||240);saveCfg()"></div>';
  LISTS().forEach(([k,title,fl,isDoc])=>{h+='<div class="sh">'+title+'</div>'+(CFG[k]||[]).map((x,i)=>`<div class="row">${fl.map(f=>`<input style="flex:1;min-width:90px" ${f[2]?'type="'+f[2]+'"':''} placeholder="${f[1]}" value="${esc(x[f[0]])}" onchange="upd('${k}',${i},'${f[0]}',this.value)">`).join('')}${isDoc?`<label class="c" style="margin:0"><input type="checkbox" ${x.on!==false?'checked':''} onchange="upd('${k}',${i},'on',this.checked)"> ${T('تنبيه','Alert')}</label>`:''}<button class="red sm" onclick="rm('${k}',${i})">✕</button></div>`).join('')+`<button class="alt sm" onclick="addL('${k}')">+ ${T('إضافة','Add')}</button>`});
  return h+'<div class="c" style="margin-top:16px">'+T('كل ما هنا يمكن تغييره في أي وقت بدون برمجة.','Everything here can be changed any time, no coding.')+'</div>'}
 function upd(k,i,f,v){CFG[k][i][f]=v;saveCfg()}
